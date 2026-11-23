@@ -109,6 +109,10 @@ async function main() {
     await page.setViewport({ width: 390, height: 844 });
     await page.evaluateOnNewDocument(() => {
       window.spokenLines = [];
+      window.copiedText = '';
+      Object.defineProperty(navigator, 'clipboard', {
+        value: { writeText: async (value) => { window.copiedText = value; } },
+      });
       speechSynthesis.speak = (utterance) => {
         window.spokenLines.push(utterance.text);
         setTimeout(() => utterance.onend?.(), 100);
@@ -123,6 +127,14 @@ async function main() {
     await page.locator('textarea').fill('Что, если бы дождь шёл по расписанию?');
     await button(page, 'СОЗДАТЬ РЕАЛЬНОСТЬ');
     await see(page, 'дождь шёл по расписанию');
+    await see(page, 'Отпечаток мира');
+    await button(page, 'Копировать отпечаток');
+    await see(page, 'Отпечаток скопирован');
+    const fingerprint = await page.evaluate(() => window.copiedText);
+    assert.match(fingerprint, /Созвездие [0-9A-Z]{3}-[0-9A-Z]{4}/);
+    assert.match(fingerprint, /дождь шёл по расписанию/);
+    await button(page, 'Открыть вкладку «Бог»');
+    await see(page, 'силы бога');
 
     await button(page, 'Карта');
     await button(page, 'Создать иллюстрацию');
@@ -151,7 +163,7 @@ async function main() {
     const person = await page.waitForFunction((name) => {
       return [...document.querySelectorAll('[role=button]')].find((item) => item.innerText.startsWith(name));
     }, {}, names[0]);
-    await person.asElement().scrollIntoView();
+    await person.asElement().evaluate((element) => element.scrollIntoView({ block: 'center' }));
     await person.asElement().click();
     await button(page, 'Создать портрет');
     await page.waitForSelector(`img[alt="${names[0]}"], [aria-label="${names[0]}"] img`);

@@ -4,6 +4,7 @@ import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context'
 import { LinearGradient } from 'expo-linear-gradient';
 import { Illustration, illustrationBrief } from '../components/Illustration';
 import { WorldJournal } from './WorldJournal';
+import { WorldFingerprint } from '../components/WorldFingerprint';
 import { NarrationButton } from '../components/NarrationButton';
 import { Atmosphere } from '../components/Atmosphere';
 import { Signet } from '../components/Avatar';
@@ -228,6 +229,8 @@ function Overview({ universe, store, onOpenMap }: { universe: Universe; store: P
           </View>
         </View>
       </View>
+
+      <WorldFingerprint key={universe.id} universe={universe} />
 
       <View>
         <SectionLabel accent="cyan">состояние цивилизации</SectionLabel>
