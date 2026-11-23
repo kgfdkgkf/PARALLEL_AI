@@ -1,197 +1,171 @@
 import React, { useEffect, useMemo, useRef } from 'react';
-import { Animated, Easing, StyleSheet, Text, View } from 'react-native';
+import { Animated, Easing, Image, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import Svg, { Circle, Defs, RadialGradient, Stop } from 'react-native-svg';
-import { Atmosphere, Halo } from '../components/Atmosphere';
+import Svg, { Circle, Path } from 'react-native-svg';
+import { Atmosphere } from '../components/Atmosphere';
+import { Constellation } from '../components/Constellation';
 import { Icon } from '../components/Icon';
 import { GhostButton, Mono, Overline } from '../components/ui';
+import { useDesktopWeb } from '../components/useDesktopWeb';
+import { useReducedMotion } from '../components/useReducedMotion';
 import { detectTheme } from '../engine/themes';
-import { accents, font, palette } from '../theme';
+import { accents, fillImage, font, palette, radius, type AccentKey } from '../theme';
 import type { ParallelStore } from '../state/useParallel';
 
-const STAGES = [
-  { title: 'Формулируем закон', detail: 'извлекаем правило из гипотезы' },
-  { title: 'Пишем шестьдесят лет', detail: 'четыре эпохи и точка сдвига' },
-  { title: 'Собираем жителей', detail: 'цели, страхи, тайны' },
-  { title: 'Проверяем память мира', detail: 'связываем законы и последствия' },
-];
+const FORGE_ART = require('../../assets/forge-nebula.jpg');
+const STAGES = ['Формулируем закон', 'Пишем историю', 'Собираем жителей', 'Связываем события'];
 
-export function ForgeScreen({ store }: { store: ParallelStore }) {
-  const pack = useMemo(() => detectTheme(store.forgeQuestion || 'новая реальность'), [store.forgeQuestion]);
-  const accent = pack.accent;
-  const scheme = accents[accent];
-  const spinA = useRef(new Animated.Value(0)).current;
-  const spinB = useRef(new Animated.Value(0)).current;
-  const breathe = useRef(new Animated.Value(0)).current;
+function ForgeVisual({ question, accent, progress, size }: {
+  question: string;
+  accent: AccentKey;
+  progress: number;
+  size: number;
+}) {
+  const color = accents[accent];
+  const reduced = useReducedMotion();
+  const orbit = useRef(new Animated.Value(0)).current;
+  const clarity = useRef(new Animated.Value(0)).current;
 
   useEffect(() => {
-    const loops = [
-      Animated.loop(Animated.timing(spinA, { toValue: 1, duration: 14000, easing: Easing.linear, useNativeDriver: true })),
-      Animated.loop(
-        Animated.timing(spinB, { toValue: 1, duration: 22000, easing: Easing.linear, useNativeDriver: true }),
-      ),
-      Animated.loop(
-        Animated.sequence([
-          Animated.timing(breathe, { toValue: 1, duration: 1800, easing: Easing.inOut(Easing.sin), useNativeDriver: true }),
-          Animated.timing(breathe, { toValue: 0, duration: 1800, easing: Easing.inOut(Easing.sin), useNativeDriver: true }),
-        ]),
-      ),
-    ];
-    loops.forEach((loop) => loop.start());
-    return () => loops.forEach((loop) => loop.stop());
-  }, [breathe, spinA, spinB]);
+    if (reduced) {
+      orbit.setValue(0);
+      return;
+    }
+    const loop = Animated.loop(Animated.timing(orbit, {
+      toValue: 1, duration: 30000, easing: Easing.linear, useNativeDriver: true, isInteraction: false,
+    }));
+    loop.start();
+    return () => loop.stop();
+  }, [orbit, reduced]);
 
-  const progress = Math.min(1, store.forgeStage / STAGES.length);
-  const waiting = progress === 1 && store.engineMode === 'ai';
-  const percent = Math.round(progress * 100);
+  useEffect(() => {
+    if (reduced) {
+      clarity.setValue(progress);
+      return;
+    }
+    const fade = Animated.timing(clarity, { toValue: progress, duration: 310, useNativeDriver: true });
+    fade.start();
+    return () => fade.stop();
+  }, [clarity, progress, reduced]);
 
   return (
-    <View style={{ flex: 1 }}>
-      <Atmosphere accent={accent} starCount={90} />
-      <SafeAreaView style={{ flex: 1, paddingHorizontal: 24 }} edges={['top', 'bottom']}>
-        <View style={{ alignItems: 'center', marginTop: 18 }}>
-          <Overline color={scheme.text}>сборка реальности</Overline>
-          <Text style={styles.counter}>{waiting ? 'Ждём модель' : `${String(percent).padStart(2, '0')}%`}</Text>
-        </View>
+    <View pointerEvents="none" style={[styles.visual, { width: size, height: size, borderColor: color.core + '46' }]}>
+      <Animated.View style={[StyleSheet.absoluteFill, {
+        opacity: clarity.interpolate({ inputRange: [0, 1], outputRange: [0.55, 1] }),
+        transform: [{ scale: clarity.interpolate({ inputRange: [0, 1], outputRange: [1.13, 1] }) }],
+      }]}>
+        <Image source={FORGE_ART} resizeMode="cover" style={fillImage} />
+      </Animated.View>
+      <View style={[StyleSheet.absoluteFill, styles.shade]} />
+      <Animated.View style={[StyleSheet.absoluteFill, {
+        transform: [{ rotate: orbit.interpolate({ inputRange: [0, 1], outputRange: ['0deg', '360deg'] }) }],
+      }]}>
+        <Svg width="100%" height="100%" viewBox="0 0 300 300">
+          <Circle cx={150} cy={150} r={137} stroke={color.hi} strokeOpacity={0.29} strokeWidth={0.8} fill="none" strokeDasharray="1 9" />
+          <Circle cx={150} cy={150} r={119} stroke={color.hi} strokeOpacity={0.24} strokeWidth={0.8} fill="none" />
+          <Path d="M150 31 A119 119 0 0 1 257 98 M150 269 A119 119 0 0 1 43 202"
+            stroke={color.hi} strokeOpacity={0.87} strokeWidth={1.6} strokeLinecap="round" fill="none" />
+          <Path d="M150 9v20 M150 271v20 M9 150h20 M271 150h20"
+            stroke={color.hi} strokeOpacity={0.55} strokeWidth={0.85} />
+          <Circle cx={257} cy={98} r={3} fill={color.hi} />
+          <Circle cx={43} cy={202} r={3} fill={color.hi} />
+        </Svg>
+      </Animated.View>
+      <View style={styles.chart}>
+        <Constellation question={question} accent={accent} progress={progress} />
+      </View>
+    </View>
+  );
+}
 
-        <View style={{ alignItems: 'center', justifyContent: 'center', flex: 1 }}>
-          <Halo size={280} color={scheme.core + '26'} />
-          <View style={{ width: 240, height: 240, alignItems: 'center', justifyContent: 'center' }}>
-            <Animated.View
-              style={[
-                StyleSheet.absoluteFill,
-                { transform: [{ rotate: spinA.interpolate({ inputRange: [0, 1], outputRange: ['0deg', '360deg'] }) }] },
-              ]}
-            >
-              <Svg width={240} height={240}>
-                <Circle cx={120} cy={120} r={112} stroke={scheme.core + '66'} strokeWidth={1} strokeDasharray="40 210" fill="none" />
-                <Circle cx={120} cy={120} r={112} stroke={palette.cyan + '44'} strokeWidth={1} strokeDasharray="3 40" fill="none" />
-              </Svg>
-            </Animated.View>
-            <Animated.View
-              style={[
-                StyleSheet.absoluteFill,
-                { transform: [{ rotate: spinB.interpolate({ inputRange: [0, 1], outputRange: ['360deg', '0deg'] }) }] },
-              ]}
-            >
-              <Svg width={240} height={240}>
-                <Circle cx={120} cy={120} r={92} stroke={scheme.hi + '55'} strokeWidth={1} strokeDasharray="90 300" fill="none" />
-              </Svg>
-            </Animated.View>
-            <Animated.View
-              style={[
-                StyleSheet.absoluteFill,
-                { transform: [{ rotate: spinB.interpolate({ inputRange: [0, 1], outputRange: ['0deg', '-360deg'] }) }] },
-              ]}
-            >
-              <Svg width={240} height={240}>
-                {Array.from({ length: 14 }).map((_, index) => {
-                  const angle = (Math.PI * 2 * index) / 14;
-                  const radius = 100 + (index % 3) * 9;
+export function ForgeScreen({ store }: { store: ParallelStore }) {
+  const { width, height } = useWindowDimensions();
+  const desktop = useDesktopWeb();
+  const { forgeQuestion, forgeStage } = store;
+  const accent = useMemo(() => detectTheme(forgeQuestion || 'новая реальность').accent, [forgeQuestion]);
+  const color = accents[accent];
+  const progress = Math.min(1, forgeStage / STAGES.length);
+  const waiting = progress === 1 && store.engineMode === 'ai';
+  const size = desktop ? Math.min(408, width * 0.39) : Math.min(width - 48, height < 680 ? 226 : 294);
+
+  return (
+    <View style={styles.screen}>
+      <Atmosphere accent={accent} intensity="soft" starCount={48} />
+      <SafeAreaView style={styles.screen} edges={['top', 'bottom']}>
+        <ScrollView contentContainerStyle={[styles.content, desktop && styles.wide]} showsVerticalScrollIndicator={false}>
+          <View style={styles.header}>
+            <Overline color={color.text}>Сборка вселенной</Overline>
+            <Text style={styles.title} accessibilityRole="header">
+              {waiting ? 'Ждём ответ модели' : 'Мир обретает форму'}
+            </Text>
+          </View>
+          <View style={[styles.layout, desktop && styles.wideLayout]}>
+            <ForgeVisual question={forgeQuestion} accent={accent} progress={progress} size={size} />
+            <View style={[styles.panel, desktop && styles.widePanel]}>
+              <Text style={styles.question}>«{forgeQuestion}»</Text>
+              <View style={styles.timeline}>
+                {STAGES.map((stage, index) => {
+                  const done = forgeStage > index;
+                  const current = forgeStage === index;
                   return (
-                    <Circle
-                      key={index}
-                      cx={120 + Math.cos(angle) * radius}
-                      cy={120 + Math.sin(angle) * radius}
-                      r={index % 4 === 0 ? 2 : 1}
-                      fill={index % 2 === 0 ? scheme.hi : palette.cyan}
-                      opacity={index % 4 === 0 ? 0.9 : 0.45}
-                    />
+                    <View key={stage} style={[
+                      styles.stage,
+                      current && { borderColor: color.core + '72', backgroundColor: color.core + '18' },
+                    ]}>
+                      {done ? <Icon name="check" size={16} color={color.hi} strokeWidth={2} /> : (
+                        <View style={[styles.stageDot, { borderColor: current ? color.hi : palette.faint }]} />
+                      )}
+                      <Text style={[styles.stageTitle, (done || current) && styles.currentTitle]}>{stage}</Text>
+                    </View>
                   );
                 })}
-              </Svg>
-            </Animated.View>
-            <Animated.View
-              style={{
-                width: 128,
-                height: 128,
-                borderRadius: 128,
-                transform: [{ scale: breathe.interpolate({ inputRange: [0, 1], outputRange: [0.94, 1.03] }) }],
-                opacity: 0.96,
-              }}
-            >
-              <Svg width={128} height={128}>
-                <Defs>
-                  <RadialGradient id="forge-core" cx="38%" cy="32%" r="72%">
-                    <Stop offset="0" stopColor={scheme.hi} stopOpacity="0.95" />
-                    <Stop offset="48%" stopColor={scheme.core} stopOpacity="0.7" />
-                    <Stop offset="100%" stopColor={palette.ink} stopOpacity="1" />
-                  </RadialGradient>
-                </Defs>
-                <Circle cx={64} cy={64} r={62} fill="url(#forge-core)" stroke={scheme.hi + '88'} strokeWidth={1} />
-              </Svg>
-            </Animated.View>
-          </View>
-
-          <Text style={styles.question}>«{store.forgeQuestion}»</Text>
-        </View>
-
-        <View style={{ paddingBottom: 12 }}>
-          {STAGES.map((stage, index) => {
-            const done = store.forgeStage > index;
-            const current = store.forgeStage === index;
-            return (
-              <View key={stage.title} style={styles.stageRow}>
-                <View style={[styles.stageDot, { borderColor: done || current ? scheme.core : palette.line }]}>
-                  {done ? (
-                    <Icon name="check" size={10} color={scheme.hi} strokeWidth={2} />
-                  ) : (
-                    <View
-                      style={{
-                        width: 4,
-                        height: 4,
-                        borderRadius: 4,
-                        backgroundColor: current ? scheme.hi : palette.faint,
-                      }}
-                    />
-                  )}
-                </View>
-                <View style={{ flex: 1 }}>
-                  <Text style={[styles.stageTitle, { color: done || current ? palette.text : palette.faint }]}>
-                    {stage.title}
-                  </Text>
-                  <Mono style={{ marginTop: 2, opacity: done || current ? 0.9 : 0.45 }}>{stage.detail}</Mono>
-                </View>
-                {current ? <Mono color={scheme.text}>идет…</Mono> : done ? <Mono>готово</Mono> : null}
               </View>
-            );
-          })}
-          <View style={styles.progressTrack}>
-            <View style={[styles.progressFill, { width: `${waiting ? 70 : Math.max(4, percent)}%`, backgroundColor: scheme.core }]} />
+              <View style={styles.segments} accessible accessibilityRole="progressbar"
+                accessibilityLabel="Этапы сборки вселенной" accessibilityValue={{ min: 0, max: STAGES.length, now: forgeStage }}>
+                {STAGES.map((stage, index) => (
+                  <View key={stage} style={[styles.segment, index < forgeStage && { backgroundColor: color.core }]} />
+                ))}
+              </View>
+              {waiting ? <Mono>Можно начать с локальной версии</Mono> : null}
+              <View style={styles.actions}>
+                {waiting ? <GhostButton title="Начать локально" icon="spark" accent={accent} compact onPress={store.playLocal} /> : null}
+                <GhostButton title="Вернуться к гипотезе" icon="back" accent={accent} compact onPress={store.back} />
+              </View>
+            </View>
           </View>
-          {waiting ? <Text style={styles.note}>Модель ещё пишет мир. Уже можно начать с локальной версии.</Text> : null}
-          <View style={{ gap: 6, marginTop: 10 }}>
-            {waiting ? <GhostButton title="Начать локально" accent={accent} compact onPress={store.playLocal} /> : null}
-            <GhostButton title="Вернуться к гипотезе" icon="back" accent={accent} compact onPress={store.back} />
-          </View>
-        </View>
+        </ScrollView>
       </SafeAreaView>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  counter: { fontFamily: font.display, fontSize: 32, lineHeight: 46, letterSpacing: -0.6, color: palette.text, marginTop: 6 },
-  question: {
-    marginTop: 26,
-    fontFamily: font.body,
-    fontSize: 14.5,
-    lineHeight: 25,
-    color: palette.textSoft,
-    textAlign: 'center',
-    paddingHorizontal: 12,
-    fontStyle: 'italic',
+  screen: { flex: 1 },
+  content: { flexGrow: 1, justifyContent: 'center', paddingHorizontal: 24, paddingVertical: 22, gap: 20 },
+  wide: { paddingHorizontal: 34 },
+  header: { alignItems: 'center', gap: 5 },
+  title: { color: palette.text, fontFamily: font.displayBook, fontSize: 23, lineHeight: 34, textAlign: 'center' },
+  layout: { alignItems: 'center', gap: 18 },
+  wideLayout: { flexDirection: 'row', justifyContent: 'center', gap: 34 },
+  visual: { backgroundColor: '#080714', borderWidth: 1, borderRadius: radius.xl, overflow: 'hidden' },
+  shade: { backgroundColor: 'rgba(5,5,12,0.22)' },
+  chart: { position: 'absolute', top: 28, right: 28, bottom: 28, left: 28 },
+  panel: {
+    width: '100%', maxWidth: 480, padding: 12, gap: 10,
+    borderRadius: radius.md, borderWidth: StyleSheet.hairlineWidth, borderColor: palette.line,
+    backgroundColor: 'rgba(12,10,26,0.83)',
   },
-  stageRow: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 7 },
-  stageDot: { width: 18, height: 18, borderRadius: 18, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
-  stageTitle: { fontFamily: font.bodySemi, fontSize: 13.5, letterSpacing: 0.2 },
-  progressTrack: {
-    height: 2,
-    borderRadius: 2,
-    backgroundColor: 'rgba(255,255,255,0.08)',
-    marginTop: 16,
-    overflow: 'hidden',
+  widePanel: { flex: 1, minWidth: 0, maxWidth: 420, padding: 20, gap: 14 },
+  question: { fontFamily: font.bodySemi, fontSize: 14, lineHeight: 21, color: palette.textSoft },
+  timeline: { gap: 3 },
+  stage: {
+    flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 33, paddingHorizontal: 9,
+    borderRadius: radius.xs, borderWidth: StyleSheet.hairlineWidth, borderColor: 'transparent',
   },
-  progressFill: { height: 2, borderRadius: 2 },
-  note: { fontFamily: font.body, fontSize: 13, lineHeight: 20, color: palette.faint, marginTop: 14 },
+  stageTitle: { color: palette.faint, fontFamily: font.bodySemi, fontSize: 12.5 },
+  currentTitle: { color: palette.text },
+  stageDot: { width: 10, height: 10, marginHorizontal: 3, borderRadius: 5, borderWidth: 1 },
+  segments: { flexDirection: 'row', gap: 4 },
+  segment: { flex: 1, height: 3, borderRadius: 2, backgroundColor: palette.line },
+  actions: { gap: 6 },
 });
