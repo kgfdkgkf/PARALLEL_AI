@@ -108,10 +108,13 @@ export function WorldScreen({ store }: { store: ParallelStore }) {
                 style={StyleSheet.absoluteFill}
               />
               <View style={styles.heroBody}>
-                <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
-                  <Pill accent={universe.accent}>{universe.genre}</Pill>
-                  <ModeBadge mode={universe.mode} />
-                  <Mono>{universe.state.turn}/{TOTAL_DECISIONS} решений</Mono>
+                <View style={styles.heroMeta}>
+                  <View style={styles.heroTags}>
+                    <Pill accent={universe.accent}>{universe.genre}</Pill>
+                    <ModeBadge mode={universe.mode} />
+                    <Mono>{universe.state.turn}/{TOTAL_DECISIONS} решений</Mono>
+                  </View>
+                  <DeityOrb accent={universe.accent} onPress={() => setTab('god')} />
                 </View>
                 <Text style={styles.heroTitle}>{universe.title}</Text>
                 <Text style={styles.heroQuestion}>«{universe.question}»</Text>
@@ -170,17 +173,6 @@ export function WorldScreen({ store }: { store: ParallelStore }) {
             {tab === 'journal' ? <WorldJournal universe={universe} onObserve={store.observeDay} /> : null}
           </View>
         </ScrollView>
-
-        {tab === 'overview' ? (
-          <View style={styles.orbFloat} pointerEvents="box-none">
-            <DeityOrb
-              accent={universe.accent}
-              name={deityOf(universe)}
-              hint="воззвать"
-              onPress={() => setTab('god')}
-            />
-          </View>
-        ) : null}
 
         <View style={[styles.actionBar, { paddingBottom: Math.max(insets.bottom, 14) }]}>
           {ending ? (
@@ -691,7 +683,8 @@ const styles = StyleSheet.create({
   },
   timelineTitle: { fontFamily: font.bodySemi, fontSize: 14, color: palette.text },
   timelineText: { fontFamily: font.body, fontSize: 13, lineHeight: 21, color: palette.muted },
-  orbFloat: { position: 'absolute', right: 16, bottom: 112, zIndex: 40 },
+  heroMeta: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  heroTags: { flex: 1, flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 8 },
   actionBar: {
     position: 'absolute',
     left: 0,
