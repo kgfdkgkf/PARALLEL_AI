@@ -119,7 +119,17 @@ async function main() {
       };
     });
     await page.goto(origin, { waitUntil: 'networkidle0' });
-    await button(page, 'Пропустить');
+    await see(page, 'С чего начать');
+    assert.equal(await page.$('[role=navigation]'), null, 'App navigation must stay unavailable during onboarding');
+    await button(page, 'Дальше');
+    await see(page, 'Познакомься с миром');
+    await button(page, 'Назад');
+    await see(page, 'С чего начать');
+    await button(page, 'Дальше');
+    await button(page, 'Дальше');
+    await see(page, 'Повлияй на события');
+    assert.equal(await page.$('[role=navigation]'), null);
+    await button(page, 'Начать');
     await button(page, 'Профиль');
     await button(page, 'Локальный движок');
     await page.locator('input[aria-label="Адрес сервера иллюстраций"]').fill(origin);
@@ -135,10 +145,15 @@ async function main() {
     assert.match(fingerprint, /дождь шёл по расписанию/);
     await button(page, 'Открыть вкладку «Бог»');
     await see(page, 'силы бога');
+    await button(page, 'Сделать лучше');
+    await see(page, 'что произошло');
 
     await button(page, 'Карта');
+    await see(page, 'карта мира');
+    const firstPlace = await page.evaluate(() => JSON.parse(localStorage.getItem('parallel.archive.v2')).archive[0].state.locations[0].name);
     await button(page, 'Создать иллюстрацию');
-    await page.waitForSelector('img[alt="Водосборный квартал"], [aria-label="Водосборный квартал"] img');
+    await page.waitForFunction((name) => [...document.querySelectorAll('img')].some((image) =>
+      image.alt === name || image.closest('[aria-label]')?.getAttribute('aria-label') === name), {}, firstPlace);
     await button(page, 'Осмотреть место');
     await see(page, 'Найдено: Ручной погодный журнал');
     await button(page, 'Озвучить сцену');

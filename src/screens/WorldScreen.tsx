@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { Image, ScrollView, Share, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -7,13 +7,14 @@ import { WorldJournal } from './WorldJournal';
 import { WorldFingerprint } from '../components/WorldFingerprint';
 import { NarrationButton } from '../components/NarrationButton';
 import { Atmosphere } from '../components/Atmosphere';
-import { Signet } from '../components/Avatar';
 import { CharacterPortrait, LocationArt } from '../components/Portraits';
 import { MapSheet, WorldMap } from '../components/WorldMap';
 import { DeityOrb } from '../components/DeityOrb';
 import { MetricBars, MetricRadar, describeMetrics } from '../components/Metrics';
 import { Divider, GhostButton, Glass, Icon, IconButton, ModeBadge, Mono, Overline, Pill, PressableScale, PrimaryButton, Reveal, SectionLabel } from '../components';
 import { TOTAL_DECISIONS } from '../engine/events';
+import { currentYear } from '../engine/chronology';
+import { lifeOf } from '../engine/life';
 import {
   DIVINE_BLESS_COST,
   DIVINE_CURSE_COST,
@@ -25,9 +26,8 @@ import {
   pendingDivine,
   POWERS,
   powerTargets,
-  usedPower,
 } from '../engine/divine';
-import type { DivinePower, Location, Universe } from '../engine/types';
+import type { DivineEvent, DivinePower, Location, Universe } from '../engine/types';
 import { accents, covers, fillImage, font, palette, radius, space } from '../theme';
 import type { ParallelStore } from '../state/useParallel';
 
@@ -44,6 +44,8 @@ const TABS: { id: TabKey; label: string; icon: 'compass' | 'map' | 'people' | 't
 
 export function WorldScreen({ store }: { store: ParallelStore }) {
   const [tab, setTab] = useState<TabKey>('overview');
+  const scroll = useRef<React.ComponentRef<typeof ScrollView>>(null);
+  const tabsTop = useRef(0);
   const insets = useSafeAreaInsets();
   const { width, fontScale } = useWindowDimensions();
   const wrapTabs = width < 410 || fontScale > 1.15;
@@ -62,7 +64,10 @@ export function WorldScreen({ store }: { store: ParallelStore }) {
   const scheme = accents[universe.accent];
   const { state } = universe;
   const ending = state.ending;
-  const activeLocationId = store.selectedLocation?.id ?? null;
+  const openTab = (next: TabKey) => {
+    setTab(next);
+    scroll.current?.scrollTo({ y: tabsTop.current, animated: false });
+  };
 
   return (
     <View style={{ flex: 1 }}>
@@ -71,7 +76,7 @@ export function WorldScreen({ store }: { store: ParallelStore }) {
         <View style={styles.topBar}>
           <IconButton name="back" onPress={store.back} accent={universe.accent} size={36} />
           <View style={{ flex: 1, alignItems: 'center' }}>
-            <Mono>{universe.codename} · {universe.era}</Mono>
+            <Mono>{universe.codename} · {currentYear(universe)}</Mono>
           </View>
           <View style={{ flexDirection: 'row', gap: 8 }}>
             <IconButton
@@ -93,7 +98,7 @@ export function WorldScreen({ store }: { store: ParallelStore }) {
           </View>
         </View>
 
-        <ScrollView contentContainerStyle={{ paddingBottom: 128 }} showsVerticalScrollIndicator={false}>
+        <ScrollView ref={scroll} contentContainerStyle={{ paddingBottom: 128 }} showsVerticalScrollIndicator={false}>
           <Reveal>
             <View style={styles.hero}>
               <Image source={covers[universe.cover]} resizeMode="cover" style={fillImage} />
@@ -115,7 +120,7 @@ export function WorldScreen({ store }: { store: ParallelStore }) {
                     <ModeBadge mode={universe.mode} />
                     <Mono>{universe.state.turn}/{TOTAL_DECISIONS} решений</Mono>
                   </View>
-                  <DeityOrb accent={universe.accent} onPress={() => setTab('god')} />
+                  <DeityOrb accent={universe.accent} onPress={() => openTab('god')} />
                 </View>
                 <Text style={styles.heroTitle}>{universe.title}</Text>
                 <Text style={styles.heroQuestion}>«{universe.question}»</Text>
@@ -145,12 +150,15 @@ export function WorldScreen({ store }: { store: ParallelStore }) {
             </View>
           </Reveal>
 
-          <View style={[styles.tabs, wrapTabs && styles.tabsWrapped]}>
+          <View
+            style={[styles.tabs, wrapTabs && styles.tabsWrapped]}
+            onLayout={(event) => { tabsTop.current = event.nativeEvent.layout.y; }}
+          >
             {TABS.map((item) => {
               const active = tab === item.id;
               return (
                 <View key={item.id} style={wrapTabs ? styles.tabThird : styles.tabFlexible}>
-                  <PressableScale onPress={() => setTab(item.id)}>
+                  <PressableScale onPress={() => setTab(item.id)} selected={active}>
                     <View style={styles.tab}>
                       <Icon name={item.icon} size={17} color={active ? scheme.hi : palette.faint} strokeWidth={1.6} />
                       <Text style={[styles.tabLabel, active && { color: palette.text }]}>{item.label}</Text>
@@ -163,10 +171,13 @@ export function WorldScreen({ store }: { store: ParallelStore }) {
           </View>
 
           <View style={{ paddingHorizontal: 20, paddingTop: 18 }}>
-            {tab === 'overview' && universe.mode === 'demo' && store.engineMode === 'ai' && store.aiError ? (
-              <Text accessibilityLiveRegion="polite" style={styles.mapHint}>Мир собран локально. {store.aiError}</Text>
+            {tab === 'overview' ? (
+              <Overview
+                universe={universe}
+                onOpenMap={() => openTab('map')}
+                onOpenJournal={() => openTab('journal')}
+              />
             ) : null}
-            {tab === 'overview' ? <Overview universe={universe} store={store} onOpenMap={() => setTab('map')} /> : null}
             {tab === 'map' ? <MapTab universe={universe} store={store} /> : null}
             {tab === 'people' ? <PeopleTab universe={universe} store={store} /> : null}
             {tab === 'god' ? <GodTab universe={universe} store={store} /> : null}
@@ -192,9 +203,18 @@ export function WorldScreen({ store }: { store: ParallelStore }) {
   );
 }
 
-function Overview({ universe, store, onOpenMap }: { universe: Universe; store: ParallelStore; onOpenMap: () => void }) {
+function Overview({
+  universe,
+  onOpenMap,
+  onOpenJournal,
+}: {
+  universe: Universe;
+  onOpenMap: () => void;
+  onOpenJournal: () => void;
+}) {
   const scheme = accents[universe.accent];
   const { state } = universe;
+  const latestDay = lifeOf(universe).journal.at(-1);
   return (
     <View style={{ gap: space.xl }}>
       <View>
@@ -207,11 +227,11 @@ function Overview({ universe, store, onOpenMap }: { universe: Universe; store: P
         <View style={{ marginTop: 12 }}>
           <NarrationButton text={[universe.title, universe.rule, universe.premise].join('. ')} label="Слушать мир" accent={universe.accent} />
         </View>
-        {universe.signature ? (
+        {universe.signature?.text ? (
           <View style={[styles.signatureCard, { borderColor: scheme.core + '40' }]}>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
               <Icon name="spark" size={13} color={scheme.hi} />
-              <Overline color={scheme.text}>уникальное в этой вселенной</Overline>
+              <Overline color={scheme.text} style={{ flexShrink: 1 }}>находка из этого мира</Overline>
             </View>
             <Text style={styles.signatureTitle}>{universe.signature.title}</Text>
             <Text style={styles.signatureText}>{universe.signature.text}</Text>
@@ -219,11 +239,11 @@ function Overview({ universe, store, onOpenMap }: { universe: Universe; store: P
         ) : null}
         <View style={styles.roleRow}>
           <View style={{ flex: 1 }}>
-            <Overline color={palette.violetHi}>ваша роль</Overline>
+            <Overline color={palette.violetHi}>твоя роль</Overline>
             <Text style={styles.roleText}>{universe.playerRole ?? 'Странник из мира без правил'}</Text>
           </View>
           <View style={{ flex: 1 }}>
-            <Overline color={palette.gold}>цель партии</Overline>
+            <Overline color={palette.gold}>цель игры</Overline>
             <Text style={styles.roleText}>{universe.objective?.title ?? 'Дойти до финала'}</Text>
             <Text style={styles.roleHint}>{universe.objective?.description ?? ''}</Text>
           </View>
@@ -233,15 +253,12 @@ function Overview({ universe, store, onOpenMap }: { universe: Universe; store: P
       <WorldFingerprint key={universe.id} universe={universe} />
 
       <View>
-        <SectionLabel accent="cyan">состояние цивилизации</SectionLabel>
+        <SectionLabel accent="cyan">состояние мира</SectionLabel>
         <Glass>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 14 }}>
             <MetricRadar metrics={state.metrics} accent={universe.accent} size={152} />
-            <View style={{ flex: 1 }}>
+            <View style={{ flexGrow: 1, flexBasis: 105 }}>
               <Text style={styles.metricsLine}>{describeMetrics(state.metrics)}</Text>
-              <View style={{ marginTop: 10 }}>
-                <Mono>меняется решениями</Mono>
-              </View>
             </View>
           </View>
           <Divider style={{ marginVertical: 16 }} />
@@ -249,8 +266,19 @@ function Overview({ universe, store, onOpenMap }: { universe: Universe; store: P
         </Glass>
       </View>
 
+      {latestDay ? (
+        <View>
+          <SectionLabel accent="cyan" action="Все записи" onAction={onOpenJournal}>дневник жителей</SectionLabel>
+          <View style={styles.newsRow}>
+            <Mono color={accents[latestDay.accent].text}>день {latestDay.day}</Mono>
+            <Text style={styles.newsTitle}>{latestDay.title}</Text>
+            <Text style={styles.newsText}>{latestDay.text}</Text>
+          </View>
+        </View>
+      ) : null}
+
       <View>
-        <SectionLabel accent="rose">сводка мира</SectionLabel>
+        <SectionLabel accent="rose">новости мира</SectionLabel>
         {state.news.length ? (
           <View style={{ gap: 10 }}>
             {state.news.slice(0, 3).map((item) => (
@@ -277,14 +305,14 @@ function Overview({ universe, store, onOpenMap }: { universe: Universe; store: P
           <View style={styles.newsEmpty}>
             <Icon name="timeline" size={14} color={palette.faint} />
             <Text style={styles.newsEmptyText}>
-              Сводка появится после первого решения: этот мир начнёт публиковать новости о себе.
+              Первые новости появятся после твоего решения.
             </Text>
           </View>
         )}
       </View>
 
       <View>
-        <SectionLabel accent="gold">законы реальности</SectionLabel>
+        <SectionLabel accent="gold">законы мира</SectionLabel>
         <View style={{ gap: 8 }}>
           {state.laws.map((law, index) => (
             <View key={law.id} style={styles.lawRow}>
@@ -322,7 +350,7 @@ function Overview({ universe, store, onOpenMap }: { universe: Universe; store: P
           {state.memory.slice(-7).map((fact) => (
             <View key={fact.id} style={styles.memoryRow}>
               <View style={[styles.memoryDot, { backgroundColor: fact.kind === 'decision' ? scheme.core : palette.faint }]} />
-              <Text style={styles.memoryText}>{fact.text}</Text>
+              <Text style={styles.memoryText}>{historyText(fact.text)}</Text>
             </View>
           ))}
         </View>
@@ -339,26 +367,32 @@ function Overview({ universe, store, onOpenMap }: { universe: Universe; store: P
           {state.locations.slice(0, 3).map((location) => (
             <View key={location.id} style={styles.placeRow}>
               <LocationArt name={location.name} seed={universe.seed} accent={location.accent} width={54} height={40} />
-              <View style={{ flex: 1 }}>
+              <View style={styles.placeCopy}>
                 <Text style={styles.placeName}>{location.name}</Text>
+                <Text style={[styles.placeKind, { color: accents[location.accent].text }]}>{location.kind}</Text>
                 <Text style={styles.placeBlurb}>{location.blurb}</Text>
               </View>
-              <Mono>{location.kind}</Mono>
             </View>
           ))}
         </View>
       </View>
+
     </View>
   );
 }
 
 function MapTab({ universe, store }: { universe: Universe; store: ParallelStore }) {
-  const location = store.selectedLocation ?? universe.state.locations[0];
+  const location = store.selectedLocation?.unlocked
+    ? store.selectedLocation
+    : universe.state.locations.find((item) => item.unlocked);
   const resident = location ? universe.state.characters.find((item) => item.home === location.id) : undefined;
   const scene = store.scene && store.scene.locationId === location?.id ? store.scene : null;
   return (
     <View style={{ gap: 22 }}>
-      <SectionLabel accent={universe.accent}>карта реальности</SectionLabel>
+      <View>
+        <SectionLabel accent={universe.accent}>карта мира</SectionLabel>
+        <Text style={styles.mapHint}>Выбери место на карте, чтобы узнать о нём больше.</Text>
+      </View>
       <WorldMap
         locations={universe.state.locations}
         accent={universe.accent}
@@ -366,9 +400,6 @@ function MapTab({ universe, store }: { universe: Universe; store: ParallelStore 
         activeId={location?.id ?? null}
         onSelect={(item: Location) => store.setSelectedLocationId(item.id)}
       />
-      <Text style={styles.mapHint}>
-        Нажми на узел, чтобы открыть место. Новые точки появляются по мере того, как мир меняется под твоими решениями.
-      </Text>
       {scene ? (
         <View style={[styles.sceneCard, { borderColor: accents[scene.accent].core + '55' }]}>
           <Overline color={accents[scene.accent].text}>{scene.locationName}</Overline>
@@ -410,7 +441,7 @@ function MapTab({ universe, store }: { universe: Universe; store: ParallelStore 
 function PeopleTab({ universe, store }: { universe: Universe; store: ParallelStore }) {
   return (
     <View style={{ gap: 14 }}>
-      <SectionLabel accent="violet">жители вселенной</SectionLabel>
+      <SectionLabel accent="violet">жители мира</SectionLabel>
       {universe.state.characters.map((character) => {
         const scheme = accents[character.accent];
         return (
@@ -444,11 +475,17 @@ function PeopleTab({ universe, store }: { universe: Universe; store: ParallelSto
   );
 }
 
+function historyText(value: string) {
+  return value
+    .replace(/^точка сдвига(?=\s*[—–:-]|$)/iu, 'Переломное событие')
+    .replace(/^сдвиг$/iu, 'Переломное событие');
+}
+
 function ChronicleTab({ universe }: { universe: Universe }) {
   const entries = [...universe.state.chronicle].reverse();
   return (
     <View>
-      <SectionLabel accent="gold">хроника вселенной</SectionLabel>
+      <SectionLabel accent="gold">история мира</SectionLabel>
       <View style={styles.timeline}>
         <View style={styles.timelineLine} />
         {entries.map((entry, index) => {
@@ -470,11 +507,11 @@ function ChronicleTab({ universe }: { universe: Universe }) {
               </View>
               <View style={[styles.timelineBody, emphasis && { borderColor: scheme.core + '3A' }]}>
                 <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 10 }}>
-                  <Overline color={scheme.text}>{entry.label}</Overline>
-                  <Mono>{entry.year || universe.era + entry.turn * 4}</Mono>
+                  <Overline color={scheme.text} style={{ flexShrink: 1 }}>{historyText(entry.label)}</Overline>
+                  <Mono>{entry.year || currentYear(universe, entry.turn)}</Mono>
                 </View>
-                <Text style={styles.timelineTitle}>{entry.title}</Text>
-                <Text style={styles.timelineText}>{entry.text}</Text>
+                <Text style={styles.timelineTitle}>{historyText(entry.title)}</Text>
+                <Text style={styles.timelineText}>{historyText(entry.text)}</Text>
               </View>
             </View>
           );
@@ -507,7 +544,8 @@ const styles = StyleSheet.create({
   },
   godTitle: { fontFamily: font.displayBook, fontSize: 17, lineHeight: 28, color: palette.text },
   godText: { fontFamily: font.body, fontSize: 13.5, lineHeight: 24, color: palette.textSoft },
-  godActions: { flexDirection: 'row', gap: 8, marginTop: 8 },
+  godActions: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 8 },
+  godActionSlot: { flexGrow: 1, flexBasis: 136 },
   godAction: {
     paddingVertical: 12,
     paddingHorizontal: 12,
@@ -527,9 +565,9 @@ const styles = StyleSheet.create({
     borderColor: palette.lineSoft,
     backgroundColor: 'rgba(255,255,255,0.02)',
   },
-  journalRow: { flexDirection: 'row', gap: 10, alignItems: 'flex-start' },
-  journalTitle: { fontFamily: font.bodySemi, fontSize: 13, color: palette.text },
-  journalText: { fontFamily: font.body, fontSize: 12.5, lineHeight: 20, color: palette.muted, marginTop: 2 },
+  journalRow: { gap: 5, alignItems: 'flex-start' },
+  journalTitle: { fontFamily: font.bodySemi, fontSize: 14, lineHeight: 22, color: palette.text },
+  journalText: { fontFamily: font.body, fontSize: 13, lineHeight: 21, color: palette.muted },
 
   newsRow: {
     padding: 13,
@@ -555,11 +593,11 @@ const styles = StyleSheet.create({
   newsEmptyText: { flex: 1, fontFamily: font.body, fontSize: 13, lineHeight: 22, color: palette.faint },
 
   topBar: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 14, paddingBottom: 8, gap: 10 },
-  hero: { height: 322, marginHorizontal: 20, marginTop: 2, borderRadius: radius.lg, overflow: 'hidden', justifyContent: 'flex-end' },
+  hero: { minHeight: 322, marginHorizontal: 20, marginTop: 2, borderRadius: radius.lg, overflow: 'hidden', justifyContent: 'flex-end' },
   heroBody: { padding: 18, gap: 8 },
   heroTitle: { fontFamily: font.display, fontSize: 25, lineHeight: 36, letterSpacing: -0.6, color: palette.text },
   heroQuestion: { fontFamily: font.body, fontSize: 13.5, lineHeight: 22, color: palette.textSoft, fontStyle: 'italic' },
-  heroStats: { flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: 10 },
+  heroStats: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 12, marginTop: 10 },
   heroStat: { gap: 2 },
   heroStatValue: { fontFamily: font.displayBook, fontSize: 15, lineHeight: 24 },
   heroStatDivider: { width: StyleSheet.hairlineWidth, height: 18, backgroundColor: palette.line },
@@ -645,7 +683,7 @@ const styles = StyleSheet.create({
   memoryHint: { fontFamily: font.body, fontSize: 13, lineHeight: 20, color: palette.faint, marginTop: 12 },
   placeRow: {
     flexDirection: 'row',
-    alignItems: 'center',
+    alignItems: 'flex-start',
     gap: 12,
     padding: 13,
     borderRadius: radius.md,
@@ -653,9 +691,10 @@ const styles = StyleSheet.create({
     borderWidth: StyleSheet.hairlineWidth,
     borderColor: palette.lineSoft,
   },
-  placeDot: { width: 7, height: 7, borderRadius: 7 },
-  placeName: { fontFamily: font.bodySemi, fontSize: 13.5, color: palette.text },
-  placeBlurb: { fontFamily: font.body, fontSize: 13, lineHeight: 19, color: palette.muted, marginTop: 2 },
+  placeCopy: { flex: 1, minWidth: 0, gap: 3 },
+  placeName: { fontFamily: font.bodyBold, fontSize: 15, lineHeight: 21, color: palette.text },
+  placeKind: { fontFamily: font.body, fontSize: 12, lineHeight: 17 },
+  placeBlurb: { fontFamily: font.body, fontSize: 13, lineHeight: 20, color: palette.muted },
   mapHint: { fontFamily: font.body, fontSize: 13, lineHeight: 21, color: palette.faint },
   personCard: {
     padding: 16,
@@ -709,21 +748,22 @@ function GodTab({ universe, store }: { universe: Universe; store: ParallelStore 
   const targets = powerTargets(universe, power);
   const target = targets.find((item) => item.id === targetId);
   const selectedPower = POWERS[power];
-  const powerUsed = usedPower(universe);
   const protectedPlace = universe.state.locations.find((place) => place.id === universe.state.life?.protectedLocationId);
   const pending = pendingDivine(universe);
   const faith = faithOf(universe.state);
   const journal = divineJournal(universe.state);
+  const resolved = journal.find((event) => event.turn === universe.state.turn && event.resolved);
+  const appliedPower = journal.find((event) => event.turn === universe.state.turn && event.power);
+  const previous = journal.filter((event) => event !== resolved && (universe.state.ending || event !== appliedPower));
   const blessAffordable = faith >= DIVINE_BLESS_COST;
   const curseAffordable = faith >= DIVINE_CURSE_COST;
 
   return (
     <View style={{ gap: 18 }}>
       <View style={styles.godHero}>
-        <Overline color={palette.violetHi}>вы — бог этой вселенной</Overline>
         <Text style={styles.godName}>{deityOf(universe)}</Text>
         <Text style={styles.godHint}>
-          За решения и прожитые дни вера возвращается. Между двумя решениями можно ответить на одно знамение и применить одну силу.
+          Вера пополняется после решений и с каждым новым днём. За ход можно повлиять на одно событие и применить одну силу.
         </Text>
         <View style={styles.faithRow}>
           <View style={styles.faithTrack}>
@@ -739,8 +779,8 @@ function GodTab({ universe, store }: { universe: Universe; store: ParallelStore 
           <Text style={styles.godTitle}>{pending.title}</Text>
           <Text style={styles.godText}>{pending.text}</Text>
           <View style={styles.godActions}>
-            <View style={{ flex: 1 }}>
-              <PressableScale onPress={store.blessDivine} disabled={!blessAffordable}>
+            <View style={styles.godActionSlot}>
+              <PressableScale label="Сделать лучше" onPress={store.blessDivine} disabled={!blessAffordable}>
                 <View
                   style={[
                     styles.godAction,
@@ -748,13 +788,13 @@ function GodTab({ universe, store }: { universe: Universe; store: ParallelStore 
                     !blessAffordable && styles.godActionOff,
                   ]}
                 >
-                  <Text style={[styles.godActionTitle, { color: palette.green }]}>Благословить</Text>
-                  <Text style={styles.godActionEffect}>−{DIVINE_BLESS_COST} веры · +доверие</Text>
+                  <Text style={[styles.godActionTitle, { color: palette.green }]}>Сделать лучше</Text>
+                  <Text style={styles.godActionEffect}>Вера −{DIVINE_BLESS_COST}. Доверие растёт.</Text>
                 </View>
               </PressableScale>
             </View>
-            <View style={{ flex: 1 }}>
-              <PressableScale onPress={store.curseDivine} disabled={!curseAffordable}>
+            <View style={styles.godActionSlot}>
+              <PressableScale label="Сделать хуже" onPress={store.curseDivine} disabled={!curseAffordable}>
                 <View
                   style={[
                     styles.godAction,
@@ -762,20 +802,26 @@ function GodTab({ universe, store }: { universe: Universe; store: ParallelStore 
                     !curseAffordable && styles.godActionOff,
                   ]}
                 >
-                  <Text style={[styles.godActionTitle, { color: palette.rose }]}>Покарать</Text>
-                  <Text style={styles.godActionEffect}>−{DIVINE_CURSE_COST} веры · +порядок</Text>
+                  <Text style={[styles.godActionTitle, { color: palette.rose }]}>Сделать хуже</Text>
+                  <Text style={styles.godActionEffect}>Вера −{DIVINE_CURSE_COST}. Доверие падает.</Text>
                 </View>
               </PressableScale>
             </View>
           </View>
-          {!blessAffordable && !curseAffordable ? (
-            <Text style={styles.godHint}>Веры не хватает. Примите решение в мире — вера вернётся.</Text>
+          {!blessAffordable ? (
+            <Text style={styles.godHint}>
+              {curseAffordable
+                ? 'Чтобы помочь, нужно больше веры.'
+                : 'Веры пока не хватает. Она пополнится с новым днём или после решения.'}
+            </Text>
           ) : null}
         </View>
+      ) : resolved ? (
+        <DivineReport event={resolved} />
       ) : (
         <View style={styles.godEmpty}>
           <Text style={styles.godHint}>
-            {universe.state.ending ? 'Эта линия завершена.' : 'Следующее знамение придёт после решения в мире.'}
+            {universe.state.ending ? 'Эта история завершилась.' : 'Следующее событие появится после твоего решения.'}
           </Text>
         </View>
       )}
@@ -783,22 +829,27 @@ function GodTab({ universe, store }: { universe: Universe; store: ParallelStore 
       {!universe.state.ending ? (
         <View style={[styles.godCard, { borderColor: palette.line }]}>
           <SectionLabel accent="cyan">силы бога</SectionLabel>
-          <View style={styles.powerRow}>
-            {(Object.keys(POWERS) as DivinePower[]).map((id) => (
-              <PressableScale key={id} onPress={() => { setPower(id); setTargetId(null); }}>
-                <View style={[styles.powerChip, power === id && { borderColor: accents[POWERS[id].accent].hi }]}>
-                  <Text style={styles.godActionTitle}>{POWERS[id].title}</Text>
-                </View>
-              </PressableScale>
-            ))}
-          </View>
-          <Text style={styles.godText}>{selectedPower.text} Цена — {selectedPower.cost} веры.</Text>
           {protectedPlace ? <Mono color={palette.cyan}>оберег · {protectedPlace.name}</Mono> : null}
-          {powerUsed ? <Text style={styles.godHint}>Новая сила доступна после следующего решения.</Text> : (
+          {appliedPower ? (
+            <>
+              <DivineReport event={appliedPower} />
+              <Text style={styles.godHint}>Снова применить силу можно после следующего решения.</Text>
+            </>
+          ) : (
             <>
               <View style={styles.powerRow}>
+                {(Object.keys(POWERS) as DivinePower[]).map((id) => (
+                  <PressableScale selected={power === id} key={id} onPress={() => { setPower(id); setTargetId(null); }}>
+                    <View style={[styles.powerChip, power === id && { borderColor: accents[POWERS[id].accent].hi }]}>
+                      <Text style={styles.godActionTitle}>{POWERS[id].title}</Text>
+                    </View>
+                  </PressableScale>
+                ))}
+              </View>
+              <Text style={styles.godText}>{selectedPower.text} Нужно веры: {selectedPower.cost}.</Text>
+              <View style={styles.powerRow}>
                 {targets.map((item) => (
-                  <PressableScale key={item.id} onPress={() => setTargetId(item.id)}>
+                  <PressableScale selected={targetId === item.id} key={item.id} onPress={() => setTargetId(item.id)}>
                     <View style={[styles.powerChip, targetId === item.id && { borderColor: accents[selectedPower.accent].hi }]}>
                       <Text style={styles.godActionTitle}>{item.name}</Text>
                     </View>
@@ -816,26 +867,32 @@ function GodTab({ universe, store }: { universe: Universe; store: ParallelStore 
         </View>
       ) : null}
 
-      <View>
-        <SectionLabel accent="violet">журнал бога</SectionLabel>
-        {journal.length > 0 ? (
+      {previous.length > 0 ? (
+        <View>
+          <SectionLabel accent="violet">прошлые вмешательства</SectionLabel>
           <View style={{ gap: 10 }}>
-            {journal.map((event) => (
-              <View key={event.id} style={styles.journalRow}>
-                <Pill accent={event.power ? POWERS[event.power].accent : event.resolved === 'bless' ? 'green' : 'rose'}>
-                  {event.power ? 'сила' : event.resolved === 'bless' ? 'милость' : 'кара'}
-                </Pill>
-                <View style={{ flex: 1 }}>
-                  <Text style={styles.journalTitle}>{event.title}</Text>
-                  <Text style={styles.journalText}>{event.result}</Text>
-                </View>
-              </View>
+            {previous.map((event) => (
+              <DivineReport key={event.id} event={event} historical />
             ))}
           </View>
-        ) : (
-          <Text style={styles.godHint}>Пока пусто. Ответьте на первое знамение — запись появится здесь.</Text>
-        )}
-      </View>
+        </View>
+      ) : null}
+    </View>
+  );
+}
+
+function DivineReport({ event, historical = false }: { event: DivineEvent; historical?: boolean }) {
+  const accent = event.power
+    ? POWERS[event.power].accent
+    : event.resolved === 'bless' ? 'green' : 'rose';
+  return (
+    <View
+      style={[styles.godCard, styles.journalRow, { borderColor: accents[accent].core + '66' }]}
+      accessibilityLiveRegion={historical ? undefined : 'polite'}
+    >
+      {!historical ? <Overline color={accents[accent].text}>что произошло</Overline> : null}
+      <Text style={styles.journalTitle}>{event.title}</Text>
+      <Text style={styles.journalText}>{event.result ?? event.text}</Text>
     </View>
   );
 }

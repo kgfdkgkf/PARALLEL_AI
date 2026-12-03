@@ -21,7 +21,16 @@ export type IconName =
   | 'branch'
   | 'eye'
   | 'plus'
-  | 'compass';
+  | 'compass'
+  | 'pin'
+  | 'city'
+  | 'flask'
+  | 'book'
+  | 'medical'
+  | 'institution'
+  | 'market'
+  | 'factory'
+  | 'mountains';
 
 type Props = {
   name: IconName;
@@ -134,6 +143,39 @@ export function Icon({ name, size = 22, color = '#F6F3FF', strokeWidth = 1.5, fi
           <Circle cx="12" cy="12" r="8.4" {...common} />
           <Path d="M15.4 8.6 13.6 13.6 8.6 15.4l1.8-5z" {...common} />
         </>
+      )}
+      {name === 'pin' && (
+        <>
+          <Path d="M12 21s6.5-5.3 6.5-11a6.5 6.5 0 1 0-13 0c0 5.7 6.5 11 6.5 11Z" {...common} />
+          <Circle cx="12" cy="10" r="2" {...common} />
+        </>
+      )}
+      {name === 'city' && (
+        <Path d="M3 20h18M4 20V10h5v10M9 20V4h7v16m0 0v-8h4v8M12 7h1m-1 4h1m-1 4h1" {...common} />
+      )}
+      {name === 'flask' && (
+        <Path d="M9 3h6M10 3v6l-4.8 8.3A2.4 2.4 0 0 0 7.3 21h9.4a2.4 2.4 0 0 0 2.1-3.7L14 9V3M7 15h10" {...common} />
+      )}
+      {name === 'book' && (
+        <Path d="M12 6.5c-2.7-2.1-5.8-2.5-9-1.6v13.8c3.2-.9 6.3-.5 9 1.6 2.7-2.1 5.8-2.5 9-1.6V4.9c-3.2-.9-6.3-.5-9 1.6v13.8" {...common} />
+      )}
+      {name === 'medical' && (
+        <Path d="M9 4h6v5h5v6h-5v5H9v-5H4V9h5Z" {...common} />
+      )}
+      {name === 'institution' && (
+        <Path d="M3 8h18L12 3 3 8Zm1 12h16M6 17v-6m6 6v-6m6 6v-6" {...common} />
+      )}
+      {name === 'market' && (
+        <>
+          <Circle cx="12" cy="12" r="8" {...common} />
+          <Path d="M14.4 8.4h-3.2a1.8 1.8 0 0 0 0 3.6h1.6a1.8 1.8 0 0 1 0 3.6H9.6M12 7v1.4m0 7.2V17" {...common} />
+        </>
+      )}
+      {name === 'factory' && (
+        <Path d="M3 20v-9l5.5 3V9l5.5 3.5V4h4l2 9v7H3Zm4-3h1m4 0h1m4 0h1" {...common} />
+      )}
+      {name === 'mountains' && (
+        <Path d="m2.8 19 6.6-12 3.4 6 2.7-4.3L21.2 19H2.8Zm4.7-8.5 1.9 1.2 2-1.2" {...common} />
       )}
     </Svg>
   );

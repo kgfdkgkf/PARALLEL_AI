@@ -4,6 +4,7 @@ import { collectArtifact, findArtifact, lifeOf } from './life';
 import type { AccentKey } from '../theme';
 import type { DivineEvent, DivinePower, Universe, WorldState } from './types';
 import { hashString, mulberry32 } from './hash';
+import { currentYear } from './chronology';
 
 export const DIVINE_BLESS_COST = 12;
 export const DIVINE_CURSE_COST = 8;
@@ -34,6 +35,8 @@ export function divineJournal(state: WorldState): DivineEvent[] {
   return (state.divine ?? []).slice().reverse();
 }
 
+type DivineChoice = NonNullable<DivineEvent['resolved']>;
+
 type Pending = {
   turn: number;
   kind: DivineEvent['kind'];
@@ -41,38 +44,65 @@ type Pending = {
   text: string;
   characterId?: string;
   characterName?: string;
+  outcomes: Record<DivineChoice, string>;
 };
 
-const TEMPLATES: ((universe: Universe, name: string) => { kind: Pending['kind']; title: string; text: string })[] = [
-  (universe, name) => ({
+type DivineTemplate = (name: string) => Pick<Pending, 'kind' | 'title' | 'text' | 'outcomes'>;
+
+const TEMPLATES: DivineTemplate[] = [
+  (name) => ({
     kind: 'prayer',
-    title: `Молитва без адреса`,
-    text: `${name} шепчет в пустоту: «Если тот, кто это придумал, слышит — пусть подаст знак». Никто не отвечает. У тебя есть ровно один способ ответить.`,
+    title: 'Просьба о знаке',
+    text: `${name} шепчет в пустоту: «Если меня кто-нибудь слышит, подай знак».`,
+    outcomes: {
+      bless: 'Ты зажигаешь свет у алтаря. Соседи приходят посмотреть и остаются, чтобы выслушать друг друга.',
+      curse: 'Ты гасишь свет у алтаря. Соседи решают, что кто-то осквернил его, и выставляют у входа караул.',
+    },
   }),
-  (universe, name) => ({
+  (name) => ({
     kind: 'crisis',
-    title: `Трещина в правиле`,
-    text: `${universe.rule} впервые даёт сбой прямо на глазах ${name}. Мир ждёт, признаешь ли ты это частью замысла — или вмешаешься.`,
+    title: 'Правило дало сбой',
+    text: `${name} замечает сбой в главном правиле мира. Люди спорят, можно ли теперь полагаться на него.`,
+    outcomes: {
+      bless: 'Ты останавливаешь сбой. Очевидцы вместе выясняют, что случилось, и открыто рассказывают об этом соседям.',
+      curse: 'Ты усиливаешь сбой. Власти закрывают улицу, а очевидцы начинают обвинять друг друга.',
+    },
   }),
-  (universe, name) => ({
+  (name) => ({
     kind: 'omen',
-    title: `Знамение на площади`,
-    text: `Над городом повисает свет, которого не должно быть. ${name} смотрит вверх и произносит твоё имя вслух — впервые за всё время.`,
+    title: 'Свет над площадью',
+    text: `Над площадью вспыхивает странный свет. Пока горожане собираются посмотреть, ${name} произносит твоё имя вслух.`,
+    outcomes: {
+      bless: 'Ты направляешь свет на тёмные улицы. Люди находят дорогу домой и провожают тех, кто заблудился.',
+      curse: 'Ты ударяешь светом в мостовую. Площадь закрывают, а соседи спорят, кто навлёк беду.',
+    },
   }),
-  (universe, name) => ({
+  (name) => ({
     kind: 'miracle',
-    title: `Чужая удача`,
-    text: `${name} находит то, что искал всю жизнь, — и сразу понимает, что это подарок. Теперь весь город строит догадки, кто подарил.`,
+    title: 'Неожиданная находка',
+    text: `${name} находит на пороге загадочный подарок. Соседи уже спорят, кто его оставил и кому он должен достаться.`,
+    outcomes: {
+      bless: 'Ты оставляешь рядом ещё несколько подарков. Соседи перестают спорить о находке и делятся друг с другом.',
+      curse: 'Ты забираешь подарок. Соседи подозревают друг друга в краже и требуют обыскать дома.',
+    },
   }),
-  (universe, name) => ({
+  (name) => ({
     kind: 'prayer',
-    title: `Просьба о наказании`,
-    text: `${name} приходит к алтарю с просьбой не о милости, а о каре: «Накажи того, кто это сделал». Ты видишь, кто на самом деле виноват.`,
+    title: 'Просьба о наказании',
+    text: `${name} приходит к алтарю после ссоры с соседями и просит наказать виновного. Свидетели рассказывают разные версии.`,
+    outcomes: {
+      bless: 'Ты показываешь свидетелям, с чего началась ссора. Соседи договариваются возместить ущерб.',
+      curse: 'Ты пугаешь всех, кто был рядом с алтарём. Теперь люди требуют досмотра у входа и боятся давать показания.',
+    },
   }),
-  (universe, name) => ({
+  (name) => ({
     kind: 'crisis',
-    title: `Сделка с тишиной`,
-    text: `Город решает, что боги молчат, — и начинает жить без них. ${name} единственный продолжает приносить дары. Это твой последний шанс ответить.`,
+    title: 'Город перестал приносить дары',
+    text: `Город оставил алтарь, так и не дождавшись ответа. Только ${name} по-прежнему приносит туда дары.`,
+    outcomes: {
+      bless: 'Ты наполняешь корзины у алтаря хлебом. Жители забирают его и разносят по домам тех, кому нечего есть.',
+      curse: 'Ты уничтожаешь дары на глазах у горожан. Они запирают алтарь и составляют список тех, кто продолжал туда ходить.',
+    },
   }),
 ];
 
@@ -87,11 +117,10 @@ export function pendingDivine(universe: Universe): Pending | null {
   const character = characters.length ? characters[Math.floor(random() * characters.length)] : undefined;
   const template = TEMPLATES[seed % TEMPLATES.length];
   const name = character ? character.name.split(' ')[0] : 'житель';
-  const { kind, title, text } = template(universe, name);
-  return { turn, kind, title, text, characterId: character?.id, characterName: character?.name };
+  return { ...template(name), turn, characterId: character?.id, characterName: character?.name };
 }
 
-/** Благословение: дороже, но даёт веру и доверие. */
+/** Помощь повышает доверие и тратит веру. */
 export function bless(universe: Universe): Universe | null {
   const pending = pendingDivine(universe);
   if (!pending) return null;
@@ -99,7 +128,7 @@ export function bless(universe: Universe): Universe | null {
   return resolve(universe, pending, 'bless');
 }
 
-/** Кара: дешевле, укрепляет порядок и страх, но отнимает доверие. */
+/** Ухудшение повышает порядок, снижает доверие и тратит веру. */
 export function curse(universe: Universe): Universe | null {
   const pending = pendingDivine(universe);
   if (!pending) return null;
@@ -117,7 +146,7 @@ function record(universe: Universe, entry: DivineEvent, accent: AccentKey, label
       divine: [...(state.divine ?? []), entry],
       chronicle: [...state.chronicle, {
         id: `chronicle-${entry.id}`, turn: state.turn, kind: 'scene',
-        year: universe.era + state.turn * 4, label, title: entry.title, text: entry.result ?? entry.text, accent,
+        year: currentYear(universe), label, title: entry.title, text: entry.result ?? entry.text, accent,
       }],
       memory: [...state.memory, { id: `fact-${entry.id}`, turn: state.turn, kind: 'event', text: entry.result ?? entry.text }],
     },
@@ -132,7 +161,7 @@ function changeBond(state: WorldState, id: string | undefined, delta: number) {
   });
 }
 
-function resolve(universe: Universe, pending: Pending, choice: 'bless' | 'curse'): Universe {
+function resolve(universe: Universe, pending: Pending, choice: DivineChoice): Universe {
   const state = universe.state;
   const bless = choice === 'bless';
   const metrics = {
@@ -142,20 +171,19 @@ function resolve(universe: Universe, pending: Pending, choice: 'bless' | 'curse'
     order: clamp(state.metrics.order + (bless ? -1 : 5)),
     tech: clamp(state.metrics.tech + (bless ? 1 : 2)),
   };
+  const { outcomes, ...event } = pending;
   const entry: DivineEvent = {
-    ...pending,
+    ...event,
     id: `divine-${state.turn}-${choice}`,
     resolved: choice,
     cost: bless ? DIVINE_BLESS_COST : DIVINE_CURSE_COST,
-    result: bless
-      ? `Бог ответил милостью на «${pending.title}». Жители стали больше доверять друг другу.`
-      : `Бог ответил карой на «${pending.title}». Жители крепче держатся за порядок и меньше доверяют друг другу.`,
+    result: outcomes[choice],
   };
 
   return record({
     ...universe,
     state: { ...state, metrics, characters: changeBond(state, pending.characterId, bless ? 7 : -9) },
-  }, entry, bless ? 'green' : 'rose', bless ? 'милость' : 'кара');
+  }, entry, bless ? 'green' : 'rose', 'Вмешательство');
 }
 
 export const POWERS: Record<DivinePower, { title: string; cost: number; text: string; accent: AccentKey }> = {
@@ -190,7 +218,7 @@ export function useDivinePower(universe: Universe, power: DivinePower, targetId:
   if (power === 'inspire') {
     const metrics = { ...state.metrics, trust: clamp(state.metrics.trust + 2) };
     next = { ...universe, state: { ...state, metrics, characters: changeBond(state, targetId, 14) } };
-    result = `Вдохновение: ${target.name} получил знак и снова вышел к людям.`;
+    result = `Ты подаёшь знак жителю по имени ${target.name}. Теперь тебе больше доверяют.`;
   } else if (power === 'protect') {
     next = { ...universe, state: { ...state, life: { ...lifeOf(universe), protectedLocationId: targetId } } };
     result = `В месте «${target.name}» появился оберег. Он сработает при следующем происшествии здесь.`;
@@ -205,7 +233,7 @@ export function useDivinePower(universe: Universe, power: DivinePower, targetId:
   return record(next, {
     id: `divine-${state.turn}-${power}`, turn: state.turn, kind: 'miracle',
     title: config.title, text: config.text, result, cost: config.cost, power,
-  }, config.accent, 'вмешательство');
+  }, config.accent, 'Вмешательство');
 }
 
 export const divineKindLabel: Record<DivineEvent['kind'], string> = {

@@ -9,38 +9,50 @@ import { accents, font, palette, radius } from '../theme';
 export function WorldJournal({ universe, onObserve }: { universe: Universe; onObserve: () => void }) {
   const life = lifeOf(universe);
   const latest = life.journal.at(-1);
+  const earlier = life.journal.slice(0, -1).reverse();
   return (
     <View style={styles.content}>
       <View>
         <SectionLabel accent="cyan">дневник жителей</SectionLabel>
         <View style={styles.card}>
-          <Mono color={palette.cyan}>день {life.day}</Mono>
+          <Mono color={palette.cyan}>Сегодня день {life.day}</Mono>
           <Text style={styles.body}>
             {universe.state.ending
-              ? 'Последние записи этой линии.'
-              : 'Жители сами продолжают свои дела. Примерно каждые три минуты проходит один день мира.'}
+              ? 'Основная история завершилась. Жители продолжают вести дневник.'
+              : 'Каждые три минуты в мире проходит день. Можно сразу посмотреть, что будет завтра.'}
           </Text>
           {!universe.state.ending ? (
             <GhostButton title="Наблюдать следующий день" icon="eye" compact accent="cyan" onPress={onObserve} />
           ) : null}
-          {latest ? (
-            <NarrationButton text={latest.title + '. ' + latest.text} label="Озвучить последнюю запись" accent={latest.accent} />
-          ) : null}
         </View>
       </View>
 
-      <View style={styles.group}>
-        {[...life.journal].reverse().map((entry) => (
-          <View key={entry.day} style={styles.card}>
-            <Mono color={accents[entry.accent].text}>день {entry.day}</Mono>
-            <Text style={styles.title}>{entry.title}</Text>
-            <Text style={styles.body}>{entry.text}</Text>
+      {latest ? (
+        <View style={[styles.card, { borderColor: accents[latest.accent].core + '66' }]}>
+          <Mono color={accents[latest.accent].text}>Последняя запись · день {latest.day}</Mono>
+          <Text style={styles.title}>{latest.title}</Text>
+          <Text style={styles.body}>{latest.text}</Text>
+          <View style={styles.narration}>
+            <NarrationButton text={latest.title + '. ' + latest.text} label="Озвучить последнюю запись" accent={latest.accent} />
           </View>
-        ))}
-      </View>
+        </View>
+      ) : null}
+
+      {earlier.length ? (
+        <View style={styles.group}>
+          <SectionLabel accent="cyan">предыдущие дни</SectionLabel>
+          {earlier.map((entry) => (
+            <View key={entry.day} style={styles.card}>
+              <Mono color={accents[entry.accent].text}>день {entry.day}</Mono>
+              <Text style={styles.title}>{entry.title}</Text>
+              <Text style={styles.body}>{entry.text}</Text>
+            </View>
+          ))}
+        </View>
+      ) : null}
 
       <View style={styles.group}>
-        <SectionLabel accent="violet">сюжетные линии</SectionLabel>
+        <SectionLabel accent="violet">дела жителей</SectionLabel>
         {life.threads.map((thread) => (
           <View key={thread.title} style={styles.card}>
             <View style={styles.labelRow}>
@@ -85,6 +97,7 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(20,16,40,0.68)',
   },
   labelRow: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 8 },
+  narration: { marginTop: 4, alignSelf: 'flex-start', maxWidth: '100%' },
   title: { fontFamily: font.bodyBold, fontSize: 15, lineHeight: 23, color: palette.text },
   body: { fontFamily: font.body, fontSize: 14, lineHeight: 22, color: palette.textSoft },
 });

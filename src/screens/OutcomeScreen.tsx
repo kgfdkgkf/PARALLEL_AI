@@ -93,7 +93,7 @@ export function OutcomeScreen({ store }: { store: ParallelStore }) {
             </Reveal>
 
             <Reveal delay={220} style={{ marginTop: space.xl }}>
-              <SectionLabel accent={universe.accent}>сдвиг мира</SectionLabel>
+              <SectionLabel accent={universe.accent}>что изменилось</SectionLabel>
               <View style={styles.metricRow}>
                 {delta.map((item) => {
                   const meta = accents[item.accent];
