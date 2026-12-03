@@ -1,6 +1,7 @@
 import { clamp } from '../theme';
 import { hashString } from './hash';
 import { newWorldId } from './worldId';
+import { currentYear } from './chronology';
 import { tickWorld } from './diary';
 import { makeNews } from './news';
 import { scenarioFor } from './scenarios';
@@ -90,7 +91,7 @@ function templateOne(l: Lexicon, state: WorldState, characters: Character[]): { 
         stance: 'liberty',
         effects: { freedom: 13, order: -8, trust: 6, tech: 1 },
         headline: 'Право решать осталось у людей',
-        explanation: `Никто не запретил и не разрешил. Через год таких случаев — сотни, и каждый живёт по своему устному договору. ${rebel.name} называет это взрослением. ${keeper.name} — распадом.`,
+        explanation: `В ближайшие месяцы похожие споры решают по устной договорённости. ${rebel.name} защищает этот подход на собрании. ${keeper.name} просит хотя бы записывать, о чём договорились.`,
         ripple: [
           'В городах появляются кварталы, где правило толкуют по-своему.',
           `Юристы впервые в истории ${l.wound} не могут сказать, что законно.`,
@@ -105,7 +106,7 @@ function templateOne(l: Lexicon, state: WorldState, characters: Character[]): { 
         stance: 'transcend',
         effects: { tech: 12, trust: 3, order: -6, freedom: 2 },
         headline: 'Правило изменило себя',
-        explanation: `Правило переписали впервые за шестьдесят лет. Оно стало сложнее и умнее — и теперь защищает себя само, без института. ${l.institution} впервые не знает, как это проверить.`,
+        explanation: `Жители приняли новую версию правила. ${l.institution} больше не решает, кто может ею пользоваться. Сотрудники готовят проверку, чтобы понять, что изменилось на практике.`,
         ripple: [
           'Новая редакция правила объясняет больше, чем могут понять обычные люди.',
           'Появляется профессия переводчика между законом и человеком.',
@@ -339,7 +340,7 @@ function templateFive(l: Lexicon, state: WorldState, characters: Character[]): {
         stance: 'transcend',
         effects: { tech: 9, order: 3, freedom: -2, trust: -4 },
         headline: 'Правило стало экспортом',
-        explanation: `Через два года три страны живут по тому же правилу. Влияние растёт, но вместе с ним растёт и цена ошибки: теперь она общая.`,
+        explanation: 'Три страны вводят одинаковый порядок на пробный срок. Если выяснится, что в инструкции была ошибка, исправления придётся согласовывать всем вместе.',
         ripple: [
           'Появляется международный орган, повторяющий ваш институт.',
           'Дома всё чаще спрашивают: а мы точно хотим быть образцом?',
@@ -399,7 +400,7 @@ function templateSix(l: Lexicon, state: WorldState, characters: Character[]): { 
         stance: 'transcend',
         effects: { tech: 6, trust: 6, freedom: 8, order: -8 },
         headline: 'Ограничение снято',
-        explanation: `Правило отменяют в прямом эфире. Ничего не взрывается. Просто на следующее утро мир оказывается чуть другим — и впервые за шестьдесят лет никто не знает, каким он будет.`,
+        explanation: 'Совет объявляет об отмене общего регламента. Уже на следующее утро службы просят объяснить, по каким инструкциям теперь работать.',
         ripple: [
           'Появляются люди, которые помнят мир до правила, и они рассказывают.',
           'Институты теряют смысл существования, но не штат.',
@@ -515,7 +516,8 @@ export function computeEnding(state: WorldState, universe: Universe): Ending {
   const seer = byStance(state.characters, 'transcend');
   const keeper = byStance(state.characters, 'control');
   const rebel = byStance(state.characters, 'liberty');
-  const place = state.locations.find((item) => item.unlocked)?.name ?? 'Точка Сдвига';
+  const place = state.locations.find((item) => item.unlocked)?.name ?? 'город';
+  const year = currentYear({ ...universe, state });
 
   if (order <= 30 || trust <= 22) {
     return {
@@ -524,7 +526,7 @@ export function computeEnding(state: WorldState, universe: Universe): Ending {
       title: 'ТИХИЙ РАСПАД',
       epigraph: 'Ничего не рухнуло. Просто больше никто не отвечает за целое.',
       body: [
-        `К ${universe.era + 20} году ${lexicon.institution} существует лишь на бумаге. ${place} работает, но не подчиняется. Люди живут по частным договорённостям, которые не записаны нигде.`,
+        `К ${year} году ${lexicon.institution} больше не может обеспечить работу служб. В районе «${place}» соседи напрямую договариваются о ремонте, поставках и помощи.`,
         `Свободы достаточно, чтобы каждый жил как хочет, и недостаточно, чтобы кто-то мог защитить общее. ${rebel.name} называет это взрослением. ${keeper.name} — концом.`,
         `Историки назовут это не катастрофой, а расслоением: мир не погиб, он просто перестал быть одним миром.`,
       ],
@@ -554,7 +556,7 @@ export function computeEnding(state: WorldState, universe: Universe): Ending {
       title: 'АВТОМАТИЧЕСКИЙ РАЙ',
       epigraph: 'Всё решено. Решать больше не нужно.',
       body: [
-        `К ${universe.era + 20} году ${lexicon.commodity} окончательно передан системам. Люди просыпаются в мире, который уже всё учёл, — и не могут вспомнить, когда в последний раз что-то выбирали.`,
+        `К ${year} году повседневные решения принимает автоматическая система. Жителям района «${place}» проще подать заявку, хотя оспорить отказ теперь труднее.`,
         `${seer.name} называет это освобождением от решений. ${rebel.name} — освобождением от людей. Оба правы, и это худшая часть.`,
         `В ${place} ставят памятник не человеку, а протоколу. Никто не возражает: возражение тоже оптимизировано.`,
       ],
@@ -583,7 +585,7 @@ export function computeEnding(state: WorldState, universe: Universe): Ending {
     title: 'ТРЕТИЙ ВАРИАНТ',
     epigraph: 'Ни утопия, ни катастрофа. Просто мир, который выдержал.',
     body: [
-      `К ${universe.era + 20} году ${lexicon.commodity} стал обыденностью, как электричество: о нём вспоминают, когда ломается. ${lexicon.institution} работает, но уже не определяет жизнь.`,
+      `К ${year} году ${lexicon.institution} ведёт общий учёт и вмешивается, когда службы просят помощи. В районе «${place}» жители каждый месяц сверяют отчёт с собственными записями.`,
       `${seer.name} добилась своего: правило осталось, но перестало быть приговором. ${keeper.name} тоже доволен — порядок не рухнул.`,
       `В ${place} на стене выбито одно предложение: «Мир не стал лучше. Он стал другим — и мы научились в нём жить».`,
     ],
@@ -634,7 +636,7 @@ export function applyOption(
     };
   });
 
-  const year = universe.era + (turn + 1) * 4;
+  const year = currentYear(universe, turn + 1);
   next.chronicle.push({
     id: `chr-decision-${turn + 1}-${next.chronicle.length}`,
     year,
@@ -710,7 +712,7 @@ export function applyOption(
     });
   }
 
-  next = tickWorld(nextUniverse).state;
+  next = tickWorld(nextUniverse, option).state;
   nextUniverse.state = next;
   next.news = [...makeNews(nextUniverse, option, next.turn, next.metrics), ...next.news].slice(0, 12);
 
@@ -720,7 +722,7 @@ export function applyOption(
     next.ending = ending;
     next.chronicle.push({
       id: 'chr-ending',
-      year: universe.era + 24,
+      year,
       label: 'ФИНАЛ',
       title: ending.title,
       text: ending.epigraph,

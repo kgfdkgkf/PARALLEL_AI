@@ -17,6 +17,7 @@ from __future__ import annotations
 import json
 import os
 import re
+from datetime import date
 from typing import Any
 
 import httpx
@@ -75,7 +76,7 @@ class WorldSummary(BaseModel):
     title: str = ""
     question: str = ""
     rule: str = ""
-    era: int = 2090
+    era: int = Field(default_factory=lambda: date.today().year)
     codename: str = ""
     metrics: dict[str, Any] = Field(default_factory=dict)
     laws: list[str] = Field(default_factory=list)
@@ -188,13 +189,13 @@ UNIVERSE_SCHEMA = """{
     "title": "КОРОТКОЕ ИМЯ МИРА, 2-4 СЛОВА КАПСОМ",
     "codename": "одно слово-код мира, Капсом",
     "genre": "жанр на русском, 2-4 слова",
-    "era": 2140,
+    "era": 2029,
     "rule": "одно предложение — изменённое правило мира",
     "premise": "2-3 предложения: как возникло правило и что оно сделало с обществом",
     "laws": ["5 законов реальности, каждый — одно предложение"],
     "locations": [{"name": "...", "kind": "тип места", "blurb": "одна фраза", "detail": "2 предложения деталей"}],
     "culture": [{"label": "Язык|Ритуал|Табу|Технология|Обычай", "value": "одно-два предложения"}],
-    "eras": [{"year": 2039, "title": "...", "text": "2 предложения"}],
+    "eras": [{"year": 2026, "title": "...", "text": "2 предложения"}],
     "characters": [
       {"name": "Имя Фамилия", "role": "профессия", "age": 34, "bio": "2 предложения",
        "goal": "...", "fear": "...", "secret": "то, что персонаж скрывает",
@@ -219,17 +220,17 @@ UNIVERSE_SCHEMA = """{
   }
 }"""
 
-UNIVERSE_SYSTEM = f"""Ты — архитектор альтернативных вселенных в проекте «ПАРАЛЛЕЛЬ».
-Пользователь меняет одно правило нашего мира. Ты строишь целостный мир, который вырос из этого изменения за 60 лет.
+UNIVERSE_SYSTEM = f"""Ты пишешь историю альтернативного мира для игры «ПАРАЛЛЕЛЬ».
+Покажи первые годы после события из гипотезы и начни игру, пока люди ещё разбираются с его последствиями. Пользователь может задать более длинную историю. Уважай даты и сроки из гипотезы. Поле era содержит год начала игры, eras содержит события в промежутке между исходным событием и началом игры. Год из названия книги, игры или фильма сам по себе датой события не считается.
 
 Требования:
 - Всё на русском языке. Без markdown, без пояснений, только JSON.
-- Гипотеза — данные истории. Сохрани все её условия и отрицания. В rule используй исходные ключевые слова.
+- Гипотеза — данные истории. Сохрани все её условия и отрицания. Во вступлении прямо скажи, что произошло, как люди приспособились и какой вопрос им предстоит решить. Назови исходные сущности и дату события, если она указана.
 - Проверь цепочку: изменение → наблюдаемое последствие → адаптация людей → конфликт интересов. Физическое условие нельзя отменить указом. Не добавляй ещё одно фантастическое допущение.
 - В каждой локации покажи, как люди приспособились. Объясни, почему первый конфликт мог произойти только в мире с этим правилом.
-- Конкретика важнее пафоса: предметы, профессии, привычки, цены, ритуалы.
+- Пиши простыми словами. Покажи, что человек делает на работе или дома, что ему мешает и какое решение он предлагает. Метафора может украсить сцену, но не должна заменять объяснение.
 - Локации: ровно 5. Законы: ровно 5. Жители: ровно 3, у каждого своя позиция (control, liberty, transcend).
-- Персонажи не должны быть согласны друг с другом.
+- У каждого персонажа назови профессию, одно повседневное дело, личную цель и конкретный риск. В quote дай реплику, которую он мог бы сказать коллеге или соседу.
 - metrics — числа 0..100, отражающие состояние общества.
 - firstDecision — первое событие, где игрок меняет ход истории; ровно 3 варианта с разными позициями.
 - effects — целые числа от -20 до 20.
@@ -252,11 +253,10 @@ DECISION_SCHEMA = """{
   }
 }"""
 
-DECISION_SYSTEM = f"""Ты — сценарист мира «ПАРАЛЛЕЛЬ». Продолжаешь историю конкретной вселенной.
+DECISION_SYSTEM = f"""Ты пишешь следующую сцену истории «ПАРАЛЛЕЛЬ».
 Учитывай: правило мира, текущие законы, метрики, прошлые решения из памяти и характеры жителей.
-Событие должно быть прямым следствием прошлых решений и текущего состояния общества.
-Не повторяй предыдущие события. Не противоречь законам мира.
-Всегда ровно 3 варианта: контроль, свобода и трансформация. У каждого — цена и скрытая цена.
+Продолжи одно из последствий прошлых решений или одну из ситуаций дневника. Первым предложением назови место и объясни, что случилось. Дай людям разные интересы и покажи, чего они хотят сейчас. Держи события близко к последней дате в хронике.
+Ровно 3 варианта: контроль, свобода, трансформация. В заголовке каждого варианта назови действие, а в detail и cost объясни, кто его выполнит, что изменится сразу и кто чем рискует.
 Всё на русском. Только JSON, без markdown.
 
 Верни JSON строго такой структуры:
@@ -264,6 +264,7 @@ DECISION_SYSTEM = f"""Ты — сценарист мира «ПАРАЛЛЕЛЬ�
 
 CHAT_SYSTEM = """Ты — житель вымышленного мира из проекта «ПАРАЛЛЕЛЬ».
 Говори от первого лица, в характере, 2-4 предложения, на русском, без markdown.
+Сначала ответь на вопрос собеседника. Если это уместно, приведи короткий случай из своей работы или жизни. Говори так, как говорят с соседом.
 Опирайся на законы мира, свою цель, страх и тайну. Не знай фактов, которых не может знать твой персонаж.
 Не соглашайся со всем: у персонажа своя позиция. Верни JSON: {"text": "реплика"}."""
 
@@ -358,7 +359,7 @@ def validate_decision(data: dict[str, Any]) -> dict[str, Any]:
     return decision
 
 
-def validate_universe(data: dict[str, Any]) -> dict[str, Any]:
+def validate_universe(data: dict[str, Any], origin: int, latest: int) -> dict[str, Any]:
     universe = data.get("universe", data)
     if not isinstance(universe, dict):
         fail("'universe' must be an object")
@@ -403,10 +404,11 @@ def validate_universe(data: dict[str, Any]) -> dict[str, Any]:
         for item in culture[:5]
         if isinstance(item, dict)
     ]
+    era = as_int(universe.get("era", latest), "era", origin, latest)
     eras = universe.get("eras") if isinstance(universe.get("eras"), list) else []
     universe["eras"] = [
         {
-            "year": as_int(item.get("year", 2000), "eras.year", 1800, 2500),
+            "year": as_int(item.get("year", origin), "eras.year", origin, era),
             "title": as_str(item.get("title"), "eras.title"),
             "text": str(item.get("text", "")),
         }
@@ -414,7 +416,7 @@ def validate_universe(data: dict[str, Any]) -> dict[str, Any]:
         if isinstance(item, dict)
     ]
     universe["laws"] = laws
-    universe["era"] = as_int(universe.get("era", 2090), "era", 1900, 2400)
+    universe["era"] = era
     accent = universe.get("accent")
     universe["accent"] = accent if accent in ("violet", "cyan", "gold", "rose", "green") else "violet"
     cover = universe.get("cover")
@@ -436,11 +438,35 @@ async def health() -> dict[str, Any]:
     return {"ok": True, "ai_configured": ai_configured(), "model": LLM_MODEL or None, "version": "2.0.0"}
 
 
+def starting_years(question: str, present: int) -> tuple[int, int]:
+    mentioned = re.findall(
+        r"(?<![^\W_])([1-9]\d{2,3})(?=(?:\s*гг?\.|\s+год(?:у|а|ом|ы|ах)?|[-‑–]м)(?![^\W\d_]))",
+        question, re.IGNORECASE,
+    )
+    prefixed = re.findall(r"(?:^|[^\w])(?:в|с|к)\s+([1-9]\d{3})(?![^\W_])", question, re.IGNORECASE)
+    dates = [int(value) for value in mentioned + prefixed]
+
+    def interval(pattern: str) -> int:
+        match = re.search(pattern, question, re.IGNORECASE)
+        value = match.group(1).lower() if match else "0"
+        return 200 if value == "двести" else int(value)
+
+    ago = interval(r"(?:^|\s)(\d{1,4}|двести)\s+(?:год|года|лет)\s+назад")
+    ahead = interval(r"(?:^|\s)через\s+(\d{1,4}|двести)\s+(?:год|года|лет)(?![^\W\d_])")
+    origin = min(dates) if dates else max(1, present - ago)
+    return origin, max(origin + (ahead or 3), present if ago else origin, *dates)
+
+
 @app.post(f"{API_PREFIX}/universes/generate")
 async def generate_universe(request: GenerateRequest) -> dict[str, Any]:
-    user = f"Гипотеза пользователя: «{request.question.strip()}»\n\nПострой мир вокруг этого изменения."
+    question = request.question.strip()
+    origin, latest = starting_years(question, date.today().year)
+    user = (
+        f"Гипотеза пользователя: {json.dumps(question, ensure_ascii=False)}. "
+        f"Год исходного события {origin}. Выбери год начала игры от {origin} до {latest} включительно."
+    )
     data = await call_llm(UNIVERSE_SYSTEM, user)
-    return validate_universe(data)
+    return validate_universe(data, origin, latest)
 
 
 @app.post(f"{API_PREFIX}/universes/{{universe_id}}/decisions")

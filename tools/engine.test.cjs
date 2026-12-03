@@ -78,6 +78,56 @@ test('a keyword cannot replace a custom hypothesis with an unrelated world', () 
   assert.equal(isPlayableHypothesis('А что, если бы…'), false);
 });
 
+test('new worlds start near the present and keep successive decisions close together', () => {
+  for (const question of [rain, 'Что, если бы время можно было покупать?']) {
+    let world = createUniverse(question);
+    const years = world.state.chronicle.map((entry) => entry.year);
+    assert.equal(years[0], new Date().getFullYear());
+    assert.ok(world.era - years[0] <= 3);
+    assert.deepEqual(years, [...years].sort((a, b) => a - b));
+    for (let index = 0; index < TOTAL_DECISIONS; index += 1) {
+      world = applyOption(world, world.state.pending.options[0].id).universe;
+    }
+    assert.ok(world.state.chronicle.at(-1).year <= world.era + 2);
+  }
+});
+
+test('a date and a time jump in the hypothesis determine the local timeline', () => {
+  const world = createUniverse('Что, если в 1999 появилась машина времени, а история начинается через 25 лет?');
+  assert.equal(world.state.chronicle[0].year, 1999);
+  assert.equal(world.era, 2024);
+});
+
+test('the turning point uses the given date without confusing it with a title', () => {
+  const question = 'Что если бы наш мир в 2026 году столкнулся с миром из игры Cyberpunk 2077?';
+  const local = createUniverse(question);
+  assert.equal(local.state.chronicle[0].year, 2026);
+  const ai = universeFromWire({
+    title: local.title,
+    rule: local.rule,
+    premise: local.premise,
+    era: 2140,
+    eras: [{ year: 2090, title: 'Первый переход', text: 'Открыли границу.' }],
+    laws: local.state.laws.map((item) => item.text),
+    locations: local.state.locations,
+    characters: local.state.characters,
+  }, question);
+  assert.ok(ai);
+  assert.equal(ai.state.chronicle[0].year, 2026);
+  assert.ok(ai.era <= 2029);
+  assert.ok(ai.state.chronicle.every((entry) => entry.year >= 2026 && entry.year <= ai.era));
+});
+
+test('continuing a historical save keeps past dates and does not jump backwards', () => {
+  let world = createUniverse(rain);
+  world = applyOption(world, world.state.pending.options[0].id).universe;
+  const saved = world.state.chronicle.map((entry) => ({ ...entry, year: entry.year + 200 }));
+  world = { ...world, state: { ...world.state, chronicle: saved } };
+  const continued = applyOption(world, world.state.pending.options[0].id).universe;
+  assert.deepEqual(continued.state.chronicle.slice(0, saved.length), saved);
+  assert.ok(continued.state.chronicle.at(-1).year >= saved.at(-1).year);
+});
+
 test('six outcomes use the settled metrics, and a fork preserves both histories', () => {
   let world = createUniverse(rain);
   for (let index = 0; index < TOTAL_DECISIONS; index += 1) {
@@ -115,6 +165,29 @@ test('diary catches up in bounded steps and artifacts are recovered once per lin
   const next = applyOption(visit.universe, visit.universe.state.pending.options[0].id).universe;
   assert.equal(next.state.life.artifacts.length, 1);
   assert.equal(exploreLocation(next, place.id).scene.artifact, undefined);
+});
+
+test('old saves without a diary catch up from their last saved time on return', () => {
+  const initial = createUniverse(rain);
+  const restored = { ...initial, updatedAt: new Date(1000).toISOString() };
+  const revisited = advanceLife(restored, 1000 + WORLD_DAY_MS * 3);
+  assert.equal(revisited.state.life.day, 3);
+  assert.equal(revisited.state.life.journal.length, 4);
+  assert.match(revisited.state.life.journal.map((entry) => entry.text).join(' '), /журнал|резерв/);
+  assert.equal(advanceLife(revisited, revisited.state.life.lastAt), revisited);
+});
+
+test('finished worlds report new developments without changing the ending or its metrics', () => {
+  let world = advanceLife(createUniverse(rain), 1000);
+  for (let index = 0; index < TOTAL_DECISIONS; index += 1) {
+    world = applyOption(world, world.state.pending.options[0].id).universe;
+  }
+  const continued = advanceLife(world, 1000 + WORLD_DAY_MS * 12);
+  assert.equal(continued.state.life.day, 12);
+  assert.equal(continued.state.ending, world.state.ending);
+  assert.deepEqual(continued.state.metrics, world.state.metrics);
+  const days = continued.state.life.journal.slice(-4);
+  assert.equal(new Set(days.map((entry) => entry.text)).size, days.length);
 });
 
 test('divine powers target specific entities and spend faith once per turn', () => {

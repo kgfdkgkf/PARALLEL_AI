@@ -12,19 +12,22 @@ export function lifeOf(universe: Universe, now = Date.now()): WorldLife {
   const first = universe.state.characters[0];
   const second = universe.state.characters[1];
   const place = universe.state.locations[0]?.name ?? 'город';
+  const savedAt = Date.parse(universe.updatedAt || universe.createdAt);
+  const subject = universe.mode === 'ai' ? 'Первые наблюдения жителей' : scenario.disputes[0];
+  const artifact = universe.signature?.title ?? scenario.artifact;
   return {
     day: 0,
-    lastAt: now,
+    lastAt: Number.isFinite(savedAt) ? Math.min(savedAt, now) : now,
     journal: [{
       day: 0,
-      title: 'Первые записи',
-      text: `Жители составили планы на ближайшие дни. Новые записи появятся, когда они приступят к делу. Место встречи — «${place}».`,
+      title: `Объявление. ${place}`,
+      text: `${first?.name ?? 'Местный житель'} приглашает соседей на встречу. В списке дел проверка районных записей и сбор вещей для выставки. Первым принесли экспонат «${artifact}».`,
       accent: 'violet',
     }],
     threads: [
-      { title: scenario.disputes[0], detail: `${first?.name ?? 'Местный мастер'} собирает наблюдения, чтобы разобраться, как новое правило меняет работу района.`, progress: 0 },
-      { title: 'Независимая проверка', detail: `${second?.name ?? 'Местный житель'} ищет доказательства, что у жителей и городской службы есть общая версия событий.`, progress: 0 },
-      { title: 'Коллекция свидетельств', detail: `Местные собирают вещи, которые объясняют, как устроен этот мир. Первый пункт списка — ${universe.signature?.title ?? scenario.artifact}.`, progress: 0 },
+      { title: subject, detail: `${first?.name ?? 'Местный мастер'} собирает записи. В журнале будут время, место и имя человека, который видел событие.`, progress: 0 },
+      { title: 'Проверка районных записей', detail: `${second?.name ?? 'Местный житель'} сравнивает отчёты городской службы с журналами соседей.`, progress: 0 },
+      { title: 'Выставка местных вещей', detail: `Жители собирают вещи, которыми пользуются после перемен. Первый экспонат в списке называется «${artifact}».`, progress: 0 },
     ],
     artifacts: [],
   };
@@ -32,31 +35,41 @@ export function lifeOf(universe: Universe, now = Date.now()): WorldLife {
 
 const REPORTS = [
   [
-    'первая группа начала записывать, как правило меняет жизнь района.',
-    'соседи сравнили записи и выяснили, что старый распорядок подходит только части жителей.',
-    'запустили новый график работы и вывесили его там, где раньше собиралась очередь.',
+    'Жители начали общий журнал и оставили место для записей тех, кто работает в ночную смену.',
+    'Два журнала показали разное время одного происшествия. На следующее утро свидетелей позвали сверить записи.',
+    'Местная служба договорилась вывешивать расписание у входа и записывать каждое изменение отдельной строкой.',
   ],
   [
-    'местные собрали две версии спорного случая и договорились поговорить со свидетелями.',
-    'проверяющие открыли журнал наблюдений и обнаружили пропущенную запись.',
-    'служба признала ошибку и согласилась публиковать исходные наблюдения.',
+    'Жители принесли две версии отчёта. В одной не было адреса, поэтому записи пока хранят рядом.',
+    'Утром нашли недостающую страницу журнала. По ней можно восстановить, кто принял заявку и куда её отправил.',
+    'Служба добавила в отчёт ссылку на журнал. Теперь соседям больше не нужно приходить лично, чтобы проверить дату заявки.',
   ],
   [
-    'объявили сбор уцелевших вещей с записками владельцев.',
-    'жители сравнили предметы из разных районов и записали, чем отличались способы выживания.',
-    'открылась небольшая выставка. У каждой вещи есть история того, кто ею пользовался.',
+    'Владельцы принесли вещи и подписали карточки. На каждой написано, где и когда вещь пригодилась.',
+    'Школьники записали объяснения мастеров, чтобы посетители могли послушать, как здесь чинят свои вещи.',
+    'Выставка открылась. У входа поставили стол, где мастера помогают посетителям повторить ремонт.',
   ],
 ];
 
+const FOLLOW_UPS = [
+  { title: 'Запись на вечернюю смену', text: 'Рабочие, которые не попали на собрание, попросили открыть приём вечером. На пробу выделили два дежурства.' },
+  { title: 'Заявка без ответа', text: 'Во время проверки нашли заявку, на которую никто не ответил. Номер вывесили у входа и попросили заявителя зайти.' },
+  { title: 'Вещь из соседнего района', text: 'В мастерскую принесли инструмент из соседнего района. Его рукоять оказалась удобнее для работы в перчатках, и мастера зарисовали размеры.' },
+  { title: 'Обновление на доске объявлений', text: 'Жители попросили указывать, когда меняется общий график. Дежурный начал ставить дату рядом с каждой поправкой.' },
+  { title: 'Проверка на месте', text: 'Два соседа вызвались пройти маршрут из инструкции. В отчёте отметили лестницу без пандуса и передали заявку на её ремонт.' },
+  { title: 'Встреча двух бригад', text: 'Бригады принесли списки инструментов и договорились, что смогут одалживать друг другу до следующей поставки.' },
+];
+
 export function advanceLife(universe: Universe, now = Date.now(), observe = false): Universe {
-  if (universe.state.ending) return universe;
   let life = lifeOf(universe, now);
   const elapsed = Math.max(0, Math.floor((now - life.lastAt) / WORLD_DAY_MS));
-  const days = observe ? 1 : Math.min(MAX_MISSED_DAYS, elapsed);
+  const days = Math.min(MAX_MISSED_DAYS, elapsed) + Number(observe);
   if (!days) return universe.state.life ? universe : { ...universe, state: { ...universe.state, life } };
 
   const metrics = { ...universe.state.metrics };
   const memory = [...universe.state.memory];
+  const finished = Boolean(universe.state.ending);
+  const scenario = scenarioFor(universe.question);
   const unlocked = universe.state.locations.filter((item) => item.unlocked);
   for (let index = 0; index < days; index += 1) {
     const day = life.day + 1;
@@ -69,18 +82,25 @@ export function advanceLife(universe: Universe, now = Date.now(), observe = fals
     const incident = hashString(`life:${universe.seed}:${day}`) % 4 === 0;
     const protectedPlace = !!place && life.protectedLocationId === place.id;
     const loss = incident && !protectedPlace;
-    const title = current.progress < 3 ? current.title : 'Обычный день в мире';
+    const report = FOLLOW_UPS[day % FOLLOW_UPS.length];
+    const progressing = current.progress < 3;
+    const title = loss ? 'Работы приостановлены'
+      : protectedPlace && incident ? 'Предупреждение сработало'
+      : progressing ? current.title : report.title;
+    const firstReport = universe.mode === 'ai' && place
+      ? `${place.blurb} Жители открыли общий журнал и попросили записывать в нём случаи, которые ещё предстоит проверить.`
+      : `Первый случай в журнале записали так: ${scenario.failure}.`;
     const text = loss
-      ? `${actor} сообщает из места «${placeName}»: работа остановилась после спорного случая. Доверие жителей снизилось.`
+      ? `${actor} сообщает, что в районе «${placeName}» бригада прервала работы после жалобы жителей. Новое время начала работ обещали объявить после проверки.`
       : protectedPlace && incident
-        ? `В месте «${placeName}» оберег сработал в момент происшествия. ${actor} передал об этом соседям.`
-        : current.progress < 3
-          ? `${actor} сообщает из места «${placeName}»: ${REPORTS[threadIndex][progress - 1]}`
-          : `${actor} сверяет новые записи в месте «${placeName}». Последние договорённости пока действуют.`;
+        ? `В районе «${placeName}» оберег предупредил бригаду об опасности. ${actor} записывает, на каком участке работы смогли продолжить без задержки.`
+        : `${placeName}. ${actor} оставляет запись в дневнике. ${progressing
+          ? threadIndex === 0 && progress === 1 ? firstReport : REPORTS[threadIndex][progress - 1]
+          : report.text}`;
     const threads = life.threads.map((thread, i) => i === threadIndex && !loss ? { ...thread, progress } : thread);
-    if (loss) metrics.trust = clamp(metrics.trust - 2);
-    if (!loss && current.progress < 3 && progress === 3) {
-      metrics.trust = clamp(metrics.trust + 2);
+    if (loss && !finished) metrics.trust = clamp(metrics.trust - 2);
+    if (!loss && progressing && progress === 3) {
+      if (!finished) metrics.trust = clamp(metrics.trust + 2);
       memory.push({ id: `life-${day}`, turn: universe.state.turn, kind: 'event', text: `Дневник, день ${day}. ${title}. ${text}` });
     }
     const entry: WorldLife['journal'][number] = { day, title, text, accent: loss ? 'rose' : 'cyan' };
@@ -92,7 +112,7 @@ export function advanceLife(universe: Universe, now = Date.now(), observe = fals
       journal: [...life.journal, entry].slice(-30),
     };
   }
-  const lastAt = observe || elapsed > MAX_MISSED_DAYS ? now : life.lastAt + days * WORLD_DAY_MS;
+  const lastAt = elapsed > MAX_MISSED_DAYS ? now : life.lastAt + elapsed * WORLD_DAY_MS;
   return {
     ...universe,
     state: { ...universe.state, metrics, memory, life: { ...life, lastAt } },
@@ -109,7 +129,7 @@ export function findArtifact(universe: Universe, location: Location): Artifact |
     universe.signature
       ? { title: universe.signature.title, description: universe.signature.text }
       : { title: scenario.artifact, description: scenario.artifactUse },
-    { title: 'Карта со старыми отметками', description: `Показывает, как менялось место «${location.name}» после Сдвига. На обороте сохранился маршрут для тех, кто впервые приехал сюда.` },
+    { title: 'Карта со старыми отметками', description: `Показывает, как менялось место «${location.name}» после появления нового правила. На обороте сохранился маршрут для тех, кто впервые приехал сюда.` },
     { title: 'Протокол первого спора', description: `Запись из места «${location.name}». В ней отмечено, какие меры жители предложили, когда стало ясно, что прежний порядок изменился.` },
     { title: 'Рабочий образец', description: `Опытный предмет из места «${location.name}». По следам переделок можно восстановить, как его приспосабливали к правилу «${universe.rule}».` },
     { title: 'Письма следующему поколению', description: `Жители места «${location.name}» написали, каким запомнили мир до перемен и какие решения оставляют детям.` },

@@ -1,4 +1,5 @@
 import { clamp, type AccentKey } from '../theme';
+import { currentYear } from './chronology';
 import { collectArtifact, findArtifact } from './life';
 import { hashString } from './hash';
 import type { Artifact, ChronicleEntry, Metrics, Universe } from './types';
@@ -58,7 +59,7 @@ const BY_KIND: Record<string, SceneTemplate[]> = {
     {
       title: 'Кабинет с видом на город',
       text: ({ place, person, rule }) =>
-        `Тебя пускают в ${place} на минуту — ровно на одну. Из окна видно район, который живёт по правилу «${rule}» уже шестьдесят лет. ${person} говорит без пафоса: «Мы не придумали это правило. Мы просто перестали с ним спорить». Ты замечаешь на столе папку с надписью «исключения» — она толще, чем свод законов.`,
+        `В месте «${place}» жители сверяют новые инструкции. ${person} показывает лист с правилом «${rule}». Рядом лежит папка с жалобами людей, которым инструкция помешала работать.`,
       metric: 'trust',
       delta: 2,
     },
@@ -167,7 +168,7 @@ export function exploreLocation(universe: Universe, locationId: string): { unive
 
   const entry: ChronicleEntry = {
     id: `chr-place-${location.id}-${next.state.turn}`,
-    year: universe.era + next.state.turn * 4,
+    year: currentYear(next),
     label: 'МЕСТО',
     title: location.name,
     text,

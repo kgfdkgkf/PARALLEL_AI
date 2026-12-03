@@ -7,6 +7,7 @@ import { hypothesisText } from './hypothesis';
 import { hashString, mulberry32 } from './hash';
 import { varyUniverse } from './lexicon';
 import { buildGenesisPack } from './genesis';
+import { startingYears } from './chronology';
 import { detectTheme, GENESIS_TEMPLATE, ThemePack } from './themes';
 import type {
   Character,
@@ -45,31 +46,6 @@ const MAP_POINTS = [
 ];
 
 export { hashString, mulberry32 } from './hash';
-
-function capitalize(value: string): string {
-  if (!value) return value;
-  return value.charAt(0).toUpperCase() + value.slice(1);
-}
-
-function cleanQuestion(question: string): string {
-  return question
-    .trim()
-    .replace(/\s+/g, ' ')
-    .replace(/^что[,]?\s+если\s+(бы\s+)?/i, '')
-    .replace(/^а\s+что[,]?\s+если\s+(бы\s+)?/i, '')
-    .replace(/\?+$/, '');
-}
-
-function deriveGenesisTitle(question: string): string {
-  const core = cleanQuestion(question);
-  const trimmed = core.length > 42 ? `${core.slice(0, 42).trim()}…` : core;
-  return `МИР, ГДЕ ${trimmed.toUpperCase()}`;
-}
-
-function genesisPremise(question: string, era: number): string {
-  const core = cleanQuestion(question);
-  return `В ${era - 60} году мир проснулся в новой конфигурации: ${core.toLowerCase()}. Никто не запомнил самого дня — только слухи и четыре официальные версии случившегося. Спустя шестьдесят лет общество научилось жить внутри этого правила, но так и не научилось его понимать.`;
-}
 
 function statusFor(bond: number): string {
   if (bond >= 78) return 'На вашей стороне';
@@ -124,13 +100,13 @@ function buildCharacters(pack: ThemePack, locations: Location[], random: () => n
   });
 }
 
-function buildChronicle(pack: ThemePack, era: number): ChronicleEntry[] {
+function buildChronicle(pack: ThemePack, origin: number): ChronicleEntry[] {
   const entries: ChronicleEntry[] = [
     {
       id: 'chr-origin',
-      year: era - 60,
-      label: 'ТОЧКА СДВИГА',
-      title: pack.id === 'genesis' ? 'Правило перестало действовать' : 'Изменение правила',
+      year: origin,
+      label: 'НАЧАЛО',
+      title: 'Как изменился мир',
       text: pack.rule,
       kind: 'origin',
       accent: pack.accent,
@@ -138,10 +114,11 @@ function buildChronicle(pack: ThemePack, era: number): ChronicleEntry[] {
     },
   ];
   pack.eras.forEach((item, index) => {
+    const offset = pack.id === 'ai' ? item.year - pack.eras[0].year : index;
     entries.push({
       id: `chr-era-${index}`,
-      year: item.year,
-      label: 'ЭПОХА',
+      year: Math.min(pack.era, origin + offset),
+      label: 'ИСТОРИЯ',
       title: item.title,
       text: item.text,
       kind: 'era',
@@ -154,7 +131,8 @@ function buildChronicle(pack: ThemePack, era: number): ChronicleEntry[] {
 
 export function createUniverse(question: string, mode: EngineMode = 'demo'): Universe {
   const detected = detectTheme(question);
-  const pack = detected.id === 'genesis' ? buildGenesisPack(question) : detected;
+  const { origin, latest } = startingYears(question);
+  const pack = detected.id === 'genesis' ? buildGenesisPack(question) : { ...detected, era: latest };
   const seed = hashString(`${hypothesisText(question).toLowerCase()}::${pack.id}`);
   const random = mulberry32(seed);
   const metricsBase = BASE_METRICS[pack.id];
@@ -176,14 +154,14 @@ export function createUniverse(question: string, mode: EngineMode = 'demo'): Uni
   const locations = buildLocations(pack, random);
   const characters = buildCharacters(pack, locations, random);
   const culture: CultureFact[] = pack.culture;
-  const chronicle = buildChronicle(pack, pack.era);
+  const chronicle = buildChronicle(pack, origin);
 
   const memory: WorldFact[] = [
     { id: 'fact-0', turn: 0, text: `Установлено правило: ${pack.rule.toLowerCase()}`, kind: 'law' },
     {
       id: 'fact-1',
       turn: 0,
-      text: `Последняя эпоха — «${pack.eras[pack.eras.length - 1].title}» (${pack.eras[pack.eras.length - 1].year})`,
+      text: `В хронике уже есть запись «${chronicle.at(-1)?.title}».`,
       kind: 'event',
     },
   ];
