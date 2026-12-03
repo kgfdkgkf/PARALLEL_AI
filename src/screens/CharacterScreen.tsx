@@ -56,11 +56,8 @@ export function CharacterScreen({ store }: { store: ParallelStore }) {
   const [draft, setDraft] = useState('');
   const [speaking, setSpeaking] = useState(false);
   const scrollRef = useRef<ScrollViewInstance | null>(null);
-
-  useEffect(() => {
-    const timer = setTimeout(() => scrollRef.current?.scrollToEnd({ animated: true }), 120);
-    return () => clearTimeout(timer);
-  }, [store.messages.length, store.typing]);
+  const lastScrolledChat = useRef<{ messageCount: number; typing: boolean } | null>(null);
+  const avoidKeyboard = Platform.OS === 'android' || Platform.OS === 'ios';
 
   useEffect(() => {
     return () => {
@@ -79,6 +76,14 @@ export function CharacterScreen({ store }: { store: ParallelStore }) {
   const scheme = accents[character.accent];
   const secretUnlocked = character.bond >= 46;
   const lastReply = [...store.messages].reverse().find((message) => message.from === 'character');
+
+  const scrollAfterChatLayout = () => {
+    const messageCount = store.messages.length;
+    const typing = store.typing;
+    if (lastScrolledChat.current?.messageCount === messageCount && lastScrolledChat.current.typing === typing) return;
+    lastScrolledChat.current = { messageCount, typing };
+    scrollRef.current?.scrollToEnd({ animated: true });
+  };
 
   const speak = (text: string) => {
     try {
@@ -102,7 +107,7 @@ export function CharacterScreen({ store }: { store: ParallelStore }) {
   };
 
   return (
-    <View style={{ flex: 1 }}>
+    <KeyboardAvoidingView style={{ flex: 1 }} behavior={avoidKeyboard ? 'padding' : undefined}>
       <Atmosphere accent={character.accent} intensity="soft" starCount={40} />
       <SafeAreaView style={{ flex: 1 }} edges={['top']}>
         <View style={styles.header}>
@@ -113,16 +118,14 @@ export function CharacterScreen({ store }: { store: ParallelStore }) {
           <IconButton name={speaking ? 'close' : 'sound'} onPress={() => lastReply && speak(lastReply.text)} accent={character.accent} size={36} />
         </View>
 
-        <KeyboardAvoidingView
-          style={{ flex: 1 }}
-          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-          keyboardVerticalOffset={8}
-        >
+        <View style={{ flex: 1 }}>
           <ScrollView
             ref={scrollRef}
             contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 18 }}
             keyboardShouldPersistTaps="handled"
             showsVerticalScrollIndicator={false}
+            onLayout={avoidKeyboard ? () => scrollRef.current?.scrollToEnd({ animated: false }) : undefined}
+            onContentSizeChange={scrollAfterChatLayout}
           >
             <View style={styles.identityArt}>
               <Image source={covers[universe.cover]} resizeMode="cover" style={[fillImage, { opacity: 0.32 }]} />
@@ -273,9 +276,9 @@ export function CharacterScreen({ store }: { store: ParallelStore }) {
           Житель отвечает внутри законов своей вселенной и помнит прошлые решения.
             </Text>
           </View>
-        </KeyboardAvoidingView>
+        </View>
       </SafeAreaView>
-    </View>
+    </KeyboardAvoidingView>
   );
 }
 
