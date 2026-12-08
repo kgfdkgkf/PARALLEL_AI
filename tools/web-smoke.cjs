@@ -5,6 +5,7 @@ const { readFile } = require('node:fs/promises');
 const http = require('node:http');
 const path = require('node:path');
 const puppeteer = require('puppeteer-core');
+const { version } = require('../package.json');
 
 const browserPath = [
   process.env.CHROME_PATH,
@@ -131,6 +132,12 @@ async function main() {
     assert.equal(await page.$('[role=navigation]'), null);
     await button(page, 'Начать');
     await button(page, 'Профиль');
+    await see(page, `Версия ${version}`);
+    await button(page, 'Пройти экскурсию');
+    await see(page, 'С чего начать');
+    assert.equal(await page.$('[role=navigation]'), null);
+    await button(page, 'Пропустить');
+    await see(page, `Версия ${version}`);
     await button(page, 'Локальный движок');
     await page.locator('input[aria-label="Адрес сервера иллюстраций"]').fill(origin);
     await button(page, 'Создать');
@@ -147,10 +154,19 @@ async function main() {
     await see(page, 'силы бога');
     await button(page, 'Сделать лучше');
     await see(page, 'что произошло');
+    await see(page, 'Доверие жителей +6');
 
-    await button(page, 'Карта');
+    await button(page, 'Хроника');
+    await see(page, 'ближайшие события');
+    await button(page, 'Обзор');
+    await page.setViewport({ width: 320, height: 740 });
+    await button(page, 'Открыть место Станция прогноза дождей');
+    await see(page, 'Метеорологи сверяют график дождей с замерами');
+    await page.setViewport({ width: 390, height: 844 });
+
     await see(page, 'карта мира');
     const firstPlace = await page.evaluate(() => JSON.parse(localStorage.getItem('parallel.archive.v2')).archive[0].state.locations[0].name);
+    await button(page, firstPlace);
     await button(page, 'Создать иллюстрацию');
     await page.waitForFunction((name) => [...document.querySelectorAll('img')].some((image) =>
       image.alt === name || image.closest('[aria-label]')?.getAttribute('aria-label') === name), {}, firstPlace);
@@ -162,6 +178,13 @@ async function main() {
     await button(page, 'Дневник');
     await button(page, 'Наблюдать следующий день');
     await see(page, 'день 1');
+    await page.evaluate(() => {
+      const currentTime = Date.now;
+      window.restoreParallelTime = () => { Date.now = currentTime; };
+      Date.now = () => currentTime() + 60_000;
+    });
+    await see(page, 'Последняя запись · день 2');
+    await page.evaluate(() => window.restoreParallelTime());
     await see(page, 'коллекция артефактов');
     await button(page, 'Бог');
     await button(page, 'Откровение');
@@ -182,6 +205,9 @@ async function main() {
     await person.asElement().click();
     await button(page, 'Создать портрет');
     await page.waitForSelector(`img[alt="${names[0]}"], [aria-label="${names[0]}"] img`);
+    await page.locator('input[aria-label="Сообщение жителю"]').fill('Как здесь собирают дождевую воду?');
+    await button(page, 'Отправить сообщение');
+    await see(page, 'Как здесь собирают дождевую воду?');
     await button(page, 'back');
     await button(page, 'ВМЕШАТЬСЯ В ИСТОРИЮ');
     await see(page, 'Спор двух прогнозов');

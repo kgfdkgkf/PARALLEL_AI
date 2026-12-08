@@ -2,7 +2,7 @@
   "expo": {
     "name": "ПАРАЛЛЕЛЬ",
     "slug": "parallel-universe",
-    "version": "1.1.4",
+    "version": "1.1.5",
     "orientation": "portrait",
     "newArchEnabled": true,
     "userInterfaceStyle": "dark",
@@ -15,11 +15,11 @@
     "ios": {
       "supportsTablet": true,
       "bundleIdentifier": "ru.parallel.universe",
-      "buildNumber": "6"
+      "buildNumber": "7"
     },
     "android": {
       "package": "ru.parallel.universe",
-      "versionCode": 6,
+      "versionCode": 7,
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
         "backgroundColor": "#0C0A18"

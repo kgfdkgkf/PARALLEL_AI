@@ -7,13 +7,13 @@ import { WorldJournal } from './WorldJournal';
 import { WorldFingerprint } from '../components/WorldFingerprint';
 import { NarrationButton } from '../components/NarrationButton';
 import { Atmosphere } from '../components/Atmosphere';
-import { CharacterPortrait, LocationArt } from '../components/Portraits';
-import { MapSheet, WorldMap } from '../components/WorldMap';
+import { CharacterPortrait } from '../components/Portraits';
+import { MapSheet, WorldMap, placeIcon } from '../components/WorldMap';
 import { DeityOrb } from '../components/DeityOrb';
 import { MetricBars, MetricRadar, describeMetrics } from '../components/Metrics';
 import { Divider, GhostButton, Glass, Icon, IconButton, ModeBadge, Mono, Overline, Pill, PressableScale, PrimaryButton, Reveal, SectionLabel } from '../components';
 import { TOTAL_DECISIONS } from '../engine/events';
-import { currentYear } from '../engine/chronology';
+import { chronicleGroups } from '../engine/chronology';
 import { lifeOf } from '../engine/life';
 import {
   DIVINE_BLESS_COST,
@@ -27,7 +27,7 @@ import {
   POWERS,
   powerTargets,
 } from '../engine/divine';
-import type { DivineEvent, DivinePower, Location, Universe } from '../engine/types';
+import type { ChronicleEntry, DivineEvent, DivinePower, Location, Universe } from '../engine/types';
 import { accents, covers, fillImage, font, palette, radius, space } from '../theme';
 import type { ParallelStore } from '../state/useParallel';
 
@@ -76,7 +76,7 @@ export function WorldScreen({ store }: { store: ParallelStore }) {
         <View style={styles.topBar}>
           <IconButton name="back" onPress={store.back} accent={universe.accent} size={36} />
           <View style={{ flex: 1, alignItems: 'center' }}>
-            <Mono>{universe.codename} · {currentYear(universe)}</Mono>
+            <Mono>{universe.codename}</Mono>
           </View>
           <View style={{ flexDirection: 'row', gap: 8 }}>
             <IconButton
@@ -174,7 +174,10 @@ export function WorldScreen({ store }: { store: ParallelStore }) {
             {tab === 'overview' ? (
               <Overview
                 universe={universe}
-                onOpenMap={() => openTab('map')}
+                onOpenMap={(location) => {
+                  if (location) store.setSelectedLocationId(location.id);
+                  openTab('map');
+                }}
                 onOpenJournal={() => openTab('journal')}
               />
             ) : null}
@@ -209,7 +212,7 @@ function Overview({
   onOpenJournal,
 }: {
   universe: Universe;
-  onOpenMap: () => void;
+  onOpenMap: (location?: Location) => void;
   onOpenJournal: () => void;
 }) {
   const scheme = accents[universe.accent];
@@ -227,16 +230,6 @@ function Overview({
         <View style={{ marginTop: 12 }}>
           <NarrationButton text={[universe.title, universe.rule, universe.premise].join('. ')} label="Слушать мир" accent={universe.accent} />
         </View>
-        {universe.signature?.text ? (
-          <View style={[styles.signatureCard, { borderColor: scheme.core + '40' }]}>
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-              <Icon name="spark" size={13} color={scheme.hi} />
-              <Overline color={scheme.text} style={{ flexShrink: 1 }}>находка из этого мира</Overline>
-            </View>
-            <Text style={styles.signatureTitle}>{universe.signature.title}</Text>
-            <Text style={styles.signatureText}>{universe.signature.text}</Text>
-          </View>
-        ) : null}
         <View style={styles.roleRow}>
           <View style={{ flex: 1 }}>
             <Overline color={palette.violetHi}>твоя роль</Overline>
@@ -364,15 +357,22 @@ function Overview({
           места
         </SectionLabel>
         <View style={{ gap: 8 }}>
-          {state.locations.slice(0, 3).map((location) => (
-            <View key={location.id} style={styles.placeRow}>
-              <LocationArt name={location.name} seed={universe.seed} accent={location.accent} width={54} height={40} />
-              <View style={styles.placeCopy}>
-                <Text style={styles.placeName}>{location.name}</Text>
-                <Text style={[styles.placeKind, { color: accents[location.accent].text }]}>{location.kind}</Text>
+          {state.locations.filter((location) => location.unlocked).map((location) => (
+            <PressableScale key={location.id} label={`Открыть место ${location.name}`} onPress={() => onOpenMap(location)}>
+              <View style={styles.placeRow}>
+                <View style={styles.placeHeading}>
+                  <View style={[styles.placeIcon, { borderColor: accents[location.accent].core + '70' }]}>
+                    <Icon name={placeIcon(location)} color={accents[location.accent].hi} size={19} />
+                  </View>
+                  <View style={styles.placeCopy}>
+                    <Text style={styles.placeName}>{location.name}</Text>
+                    <Text style={[styles.placeKind, { color: accents[location.accent].text }]}>{location.kind}</Text>
+                  </View>
+                  <Icon name="chevron" color={palette.faint} size={15} />
+                </View>
                 <Text style={styles.placeBlurb}>{location.blurb}</Text>
               </View>
-            </View>
+            </PressableScale>
           ))}
         </View>
       </View>
@@ -482,15 +482,39 @@ function historyText(value: string) {
 }
 
 function ChronicleTab({ universe }: { universe: Universe }) {
-  const entries = [...universe.state.chronicle].reverse();
+  const [showBackstory, setShowBackstory] = useState(false);
+  const { recent, backstory } = chronicleGroups(universe);
   return (
-    <View>
-      <SectionLabel accent="gold">история мира</SectionLabel>
+    <View style={{ gap: 12 }}>
+      <View>
+        <SectionLabel accent="gold">ближайшие события</SectionLabel>
+        <Text style={styles.mapHint}>Сначала то, что случилось недавно. Номер решения подсказывает, когда произошло событие.</Text>
+      </View>
+      <Timeline entries={recent} />
+      {backstory.length > 0 && (
+        <View>
+          <GhostButton
+            compact accent="gold" icon="timeline"
+            title={showBackstory ? 'Свернуть предысторию' : 'Показать предысторию'}
+            onPress={() => setShowBackstory((open) => !open)}
+          />
+          {showBackstory && <Timeline entries={backstory} />}
+        </View>
+      )}
+    </View>
+  );
+}
+
+function Timeline({ entries }: { entries: ChronicleEntry[] }) {
+  return (
       <View style={styles.timeline}>
         <View style={styles.timelineLine} />
         {entries.map((entry, index) => {
           const scheme = accents[entry.accent];
           const emphasis = entry.kind === 'decision' || entry.kind === 'ending';
+          const date = entry.kind === 'origin' || entry.kind === 'era'
+            ? String(entry.year)
+            : entry.kind === 'decision' ? `Решение ${entry.turn}` : entry.turn ? `После решения ${entry.turn}` : 'Начало игры';
           return (
             <View key={entry.id} style={styles.timelineItem}>
               <View style={styles.timelineRail}>
@@ -508,7 +532,7 @@ function ChronicleTab({ universe }: { universe: Universe }) {
               <View style={[styles.timelineBody, emphasis && { borderColor: scheme.core + '3A' }]}>
                 <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 10 }}>
                   <Overline color={scheme.text} style={{ flexShrink: 1 }}>{historyText(entry.label)}</Overline>
-                  <Mono>{entry.year || currentYear(universe, entry.turn)}</Mono>
+                  <Mono style={{ flexShrink: 1, textAlign: 'right' }}>{date}</Mono>
                 </View>
                 <Text style={styles.timelineTitle}>{historyText(entry.title)}</Text>
                 <Text style={styles.timelineText}>{historyText(entry.text)}</Text>
@@ -517,7 +541,6 @@ function ChronicleTab({ universe }: { universe: Universe }) {
           );
         })}
       </View>
-    </View>
   );
 }
 
@@ -628,16 +651,6 @@ const styles = StyleSheet.create({
   ruleMark: { fontFamily: font.display, fontSize: 22, lineHeight: 30 },
   ruleText: { flex: 1, fontFamily: font.bodySemi, fontSize: 15, lineHeight: 26, color: palette.text },
   premise: { fontFamily: font.body, fontSize: 15, lineHeight: 25, color: palette.muted, marginTop: 14 },
-  signatureCard: {
-    marginTop: 16,
-    padding: 16,
-    borderRadius: radius.md,
-    borderWidth: StyleSheet.hairlineWidth,
-    backgroundColor: 'rgba(20,16,40,0.66)',
-    gap: 6,
-  },
-  signatureTitle: { fontFamily: font.displayBook, fontSize: 16, lineHeight: 25, color: palette.text },
-  signatureText: { fontFamily: font.body, fontSize: 13, lineHeight: 22, color: palette.textSoft },
   roleRow: { flexDirection: 'row', gap: 14, marginTop: 16 },
   roleText: { fontFamily: font.bodySemi, fontSize: 14, lineHeight: 23, color: palette.text, marginTop: 4 },
   roleHint: { fontFamily: font.body, fontSize: 12.5, lineHeight: 20, color: palette.faint, marginTop: 4 },
@@ -682,15 +695,15 @@ const styles = StyleSheet.create({
   memoryText: { flex: 1, fontFamily: font.body, fontSize: 13.5, lineHeight: 22, color: palette.textSoft },
   memoryHint: { fontFamily: font.body, fontSize: 13, lineHeight: 20, color: palette.faint, marginTop: 12 },
   placeRow: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    gap: 12,
+    gap: 9,
     padding: 13,
     borderRadius: radius.md,
     backgroundColor: 'rgba(255,255,255,0.03)',
     borderWidth: StyleSheet.hairlineWidth,
     borderColor: palette.lineSoft,
   },
+  placeHeading: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  placeIcon: { width: 36, height: 36, borderRadius: 9, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
   placeCopy: { flex: 1, minWidth: 0, gap: 3 },
   placeName: { fontFamily: font.bodyBold, fontSize: 15, lineHeight: 21, color: palette.text },
   placeKind: { fontFamily: font.body, fontSize: 12, lineHeight: 17 },
@@ -893,6 +906,11 @@ function DivineReport({ event, historical = false }: { event: DivineEvent; histo
       {!historical ? <Overline color={accents[accent].text}>что произошло</Overline> : null}
       <Text style={styles.journalTitle}>{event.title}</Text>
       <Text style={styles.journalText}>{event.result ?? event.text}</Text>
+      {event.trustChange !== undefined && (
+        <Text style={[styles.godActionEffect, { color: accents[accent].text }]}>
+          {event.trustChange === 0 ? 'Доверие осталось прежним' : `Доверие жителей ${event.trustChange > 0 ? '+' : '−'}${Math.abs(event.trustChange)}`}
+        </Text>
+      )}
     </View>
   );
 }

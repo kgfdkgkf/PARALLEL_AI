@@ -8,8 +8,9 @@ import { Divider, GhostButton, Icon, Mono, Overline, Pill, PressableScale, Revea
 import { hasBundledGroqKey, MODEL_PRESETS, PROVIDERS, type ProviderId } from '../engine/providers';
 import { accents, font, palette, radius } from '../theme';
 import type { ParallelStore } from '../state/useParallel';
+import manifest from '../../app.json';
 
-export function ProfileScreen({ store }: { store: ParallelStore }) {
+export function ProfileScreen({ store, onOpenTour }: { store: ParallelStore; onOpenTour: () => void }) {
   const [confirmReset, setConfirmReset] = useState(false);
   const [checkMessage, setCheckMessage] = useState<string | null>(null);
   const provider = PROVIDERS[store.aiSettings.provider];
@@ -48,6 +49,11 @@ export function ProfileScreen({ store }: { store: ParallelStore }) {
               </View>
             </View>
           </Reveal>
+
+          <View style={{ marginTop: 16, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 12 }}>
+            <GhostButton title="Пройти экскурсию" icon="compass" compact onPress={onOpenTour} />
+            <Mono>Версия {manifest.expo.version}</Mono>
+          </View>
 
           <Reveal delay={100} style={{ marginTop: 24 }}>
             <View style={styles.statsGrid}>

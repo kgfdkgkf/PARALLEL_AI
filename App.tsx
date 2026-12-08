@@ -134,7 +134,7 @@ function AppShell() {
       case 'archive':
         return <ArchiveScreen store={store} />;
       case 'profile':
-        return <ProfileScreen store={store} />;
+        return <ProfileScreen store={store} onOpenTour={onboarding.start} />;
       default:
         return <HomeScreen store={store} />;
     }

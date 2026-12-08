@@ -21,13 +21,13 @@ const placeIcons: [RegExp, IconName][] = [
   [/памят|мемориал|архив|музе|библиотек|образован|школ|archive|museum|school/i, 'book'],
   [/эконом|финанс|рынок|банк|торгов|market|bank/i, 'market'],
   [/власт|право|правлен|бюро|суд|совет|правитель|council/i, 'institution'],
-  [/промышлен|инфраструктур|завод|фабрик|станци|порт|station|factory/i, 'factory'],
+  [/промышлен|инфраструктур|завод|фабрик|станци|порт|мастерск|station|factory|workshop/i, 'factory'],
   [/границ|перифери|горах|горный|лес|остров|border|forest|island/i, 'mountains'],
   [/обществен|обществ|площад|общежит|центр|square/i, 'people'],
   [/район|квартал|город|поселен|жил|district|city|village/i, 'city'],
 ];
 
-function placeIcon({ kind, name }: Location): IconName {
+export function placeIcon({ kind, name }: Location): IconName {
   return placeIcons.find(([pattern]) => pattern.test(kind))?.[1]
     ?? placeIcons.find(([pattern]) => pattern.test(name))?.[1]
     ?? 'pin';

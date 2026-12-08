@@ -76,6 +76,12 @@ export function CharacterScreen({ store }: { store: ParallelStore }) {
   const scheme = accents[character.accent];
   const secretUnlocked = character.bond >= 46;
   const lastReply = [...store.messages].reverse().find((message) => message.from === 'character');
+  const canSend = draft.trim().length > 0 && !store.typing;
+  const send = () => {
+    if (!canSend) return;
+    store.sendMessage(draft.trim());
+    setDraft('');
+  };
 
   const scrollAfterChatLayout = () => {
     const messageCount = store.messages.length;
@@ -248,27 +254,19 @@ export function CharacterScreen({ store }: { store: ParallelStore }) {
             <View style={styles.inputRow}>
               <TextInput
                 value={draft}
+                accessibilityLabel="Сообщение жителю"
                 onChangeText={setDraft}
                 placeholder={`Написать ${dativeName(character.name)}…`}
                 placeholderTextColor={palette.faint}
                 selectionColor={scheme.core}
                 style={styles.input}
-                onSubmitEditing={() => {
-                  if (!draft.trim()) return;
-                  store.sendMessage(draft);
-                  setDraft('');
-                }}
+                onSubmitEditing={send}
+                submitBehavior="submit"
                 returnKeyType="send"
               />
-              <PressableScale
-                onPress={() => {
-                  if (!draft.trim()) return;
-                  store.sendMessage(draft);
-                  setDraft('');
-                }}
-              >
-                <View style={[styles.sendButton, { backgroundColor: draft.trim() ? scheme.core : 'rgba(255,255,255,0.06)' }]}>
-                  <Icon name="send" size={16} color={draft.trim() ? palette.ink : palette.faint} strokeWidth={1.7} />
+              <PressableScale label="Отправить сообщение" disabled={!canSend} onPress={send}>
+                <View style={[styles.sendButton, { backgroundColor: canSend ? scheme.core : 'rgba(255,255,255,0.06)' }]}>
+                  <Icon name="send" size={16} color={canSend ? palette.ink : palette.faint} strokeWidth={1.7} />
                 </View>
               </PressableScale>
             </View>

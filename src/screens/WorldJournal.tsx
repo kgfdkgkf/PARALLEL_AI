@@ -19,7 +19,7 @@ export function WorldJournal({ universe, onObserve }: { universe: Universe; onOb
           <Text style={styles.body}>
             {universe.state.ending
               ? 'Основная история завершилась. Жители продолжают вести дневник.'
-              : 'Каждые три минуты в мире проходит день. Можно сразу посмотреть, что будет завтра.'}
+              : 'Дневник обновляется сам примерно раз в минуту. Можно сразу посмотреть, что будет завтра.'}
           </Text>
           {!universe.state.ending ? (
             <GhostButton title="Наблюдать следующий день" icon="eye" compact accent="cyan" onPress={onObserve} />
@@ -29,7 +29,7 @@ export function WorldJournal({ universe, onObserve }: { universe: Universe; onOb
 
       {latest ? (
         <View style={[styles.card, { borderColor: accents[latest.accent].core + '66' }]}>
-          <Mono color={accents[latest.accent].text}>Последняя запись · день {latest.day}</Mono>
+          <Text accessibilityLiveRegion="polite" style={styles.entryDate}>Последняя запись · день {latest.day}</Text>
           <Text style={styles.title}>{latest.title}</Text>
           <Text style={styles.body}>{latest.text}</Text>
           <View style={styles.narration}>
@@ -98,6 +98,7 @@ const styles = StyleSheet.create({
   },
   labelRow: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 8 },
   narration: { marginTop: 4, alignSelf: 'flex-start', maxWidth: '100%' },
+  entryDate: { fontFamily: font.bodySemi, fontSize: 12, color: palette.cyan },
   title: { fontFamily: font.bodyBold, fontSize: 15, lineHeight: 23, color: palette.text },
   body: { fontFamily: font.body, fontSize: 14, lineHeight: 22, color: palette.textSoft },
 });
