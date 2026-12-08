@@ -377,7 +377,7 @@ export function useParallel() {
     refreshLife();
     const timer = setInterval(() => {
       if (AppState.currentState !== 'background') refreshLife();
-    }, 15000);
+    }, 5000);
     const listener = AppState.addEventListener('change', (state) => {
       if (state === 'active') refreshLife();
     });

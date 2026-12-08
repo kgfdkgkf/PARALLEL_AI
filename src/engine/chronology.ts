@@ -24,3 +24,14 @@ export function currentYear(universe: Universe, turn = universe.state.turn): num
     expected,
   );
 }
+
+export function chronicleGroups(universe: Universe) {
+  const entries = [...universe.state.chronicle].reverse();
+  const startOfRecentHistory = universe.era - 3;
+  const isBackstory = (entry: (typeof entries)[number]) =>
+    (entry.kind === 'origin' || entry.kind === 'era') && entry.year < startOfRecentHistory;
+  return {
+    recent: entries.filter((entry) => !isBackstory(entry)),
+    backstory: entries.filter(isBackstory),
+  };
+}

@@ -177,6 +177,7 @@ function resolve(universe: Universe, pending: Pending, choice: DivineChoice): Un
     id: `divine-${state.turn}-${choice}`,
     resolved: choice,
     cost: bless ? DIVINE_BLESS_COST : DIVINE_CURSE_COST,
+    trustChange: metrics.trust - state.metrics.trust,
     result: outcomes[choice],
   };
 

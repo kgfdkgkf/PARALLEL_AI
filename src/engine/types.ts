@@ -150,6 +150,7 @@ export type DivineEvent = {
   resolved?: 'bless' | 'curse';
   power?: DivinePower;
   cost?: number;
+  trustChange?: number;
   result?: string;
 };
 
@@ -168,6 +169,7 @@ export type WorldLife = {
   threads: { title: string; detail: string; progress: number }[];
   artifacts: Artifact[];
   protectedLocationId?: string;
+  lastReportedEventId?: string;
 };
 
 export type WorldState = {

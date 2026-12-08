@@ -3,7 +3,7 @@ import { hashString } from './hash';
 import { scenarioFor } from './scenarios';
 import type { Artifact, Location, Universe, WorldLife } from './types';
 
-export const WORLD_DAY_MS = 3 * 60 * 1000;
+export const WORLD_DAY_MS = 60 * 1000;
 export const MAX_MISSED_DAYS = 12;
 
 export function lifeOf(universe: Universe, now = Date.now()): WorldLife {
@@ -11,23 +11,22 @@ export function lifeOf(universe: Universe, now = Date.now()): WorldLife {
   const scenario = scenarioFor(universe.question);
   const first = universe.state.characters[0];
   const second = universe.state.characters[1];
-  const place = universe.state.locations[0]?.name ?? 'город';
+  const place = universe.state.locations[0];
   const savedAt = Date.parse(universe.updatedAt || universe.createdAt);
-  const subject = universe.mode === 'ai' ? 'Первые наблюдения жителей' : scenario.disputes[0];
-  const artifact = universe.signature?.title ?? scenario.artifact;
+  const subject = universe.state.pending?.title ?? place?.name ?? scenario.disputes[0];
   return {
     day: 0,
     lastAt: Number.isFinite(savedAt) ? Math.min(savedAt, now) : now,
     journal: [{
       day: 0,
-      title: `Объявление. ${place}`,
-      text: `${first?.name ?? 'Местный житель'} приглашает соседей на встречу. В списке дел проверка районных записей и сбор вещей для выставки. Первым принесли экспонат «${artifact}».`,
+      title: `Первая запись. ${place?.name ?? universe.title}`,
+      text: place?.blurb || universe.premise,
       accent: 'violet',
     }],
     threads: [
       { title: subject, detail: `${first?.name ?? 'Местный мастер'} собирает записи. В журнале будут время, место и имя человека, который видел событие.`, progress: 0 },
       { title: 'Проверка районных записей', detail: `${second?.name ?? 'Местный житель'} сравнивает отчёты городской службы с журналами соседей.`, progress: 0 },
-      { title: 'Выставка местных вещей', detail: `Жители собирают вещи, которыми пользуются после перемен. Первый экспонат в списке называется «${artifact}».`, progress: 0 },
+      { title: 'Выставка местных вещей', detail: 'Жители собирают вещи, которыми пользуются после перемен, и рассказывают, как они им помогают.', progress: 0 },
     ],
     artifacts: [],
   };
@@ -69,10 +68,21 @@ export function advanceLife(universe: Universe, now = Date.now(), observe = fals
   const metrics = { ...universe.state.metrics };
   const memory = [...universe.state.memory];
   const finished = Boolean(universe.state.ending);
-  const scenario = scenarioFor(universe.question);
   const unlocked = universe.state.locations.filter((item) => item.unlocked);
+  const latestEvent = universe.state.chronicle.findLast((entry) =>
+    entry.kind === 'decision' || entry.id.startsWith('chronicle-divine-'),
+  );
   for (let index = 0; index < days; index += 1) {
     const day = life.day + 1;
+    if (latestEvent && latestEvent.id !== life.lastReportedEventId) {
+      life = {
+        ...life,
+        day,
+        lastReportedEventId: latestEvent.id,
+        journal: [...life.journal, { day, title: latestEvent.title, text: latestEvent.text, accent: latestEvent.accent }].slice(-30),
+      };
+      continue;
+    }
     const place = unlocked[(day - 1) % unlocked.length];
     const placeName = place?.name ?? 'город';
     const actor = universe.state.characters[(day - 1) % universe.state.characters.length]?.name ?? 'Местный житель';
@@ -87,9 +97,7 @@ export function advanceLife(universe: Universe, now = Date.now(), observe = fals
     const title = loss ? 'Работы приостановлены'
       : protectedPlace && incident ? 'Предупреждение сработало'
       : progressing ? current.title : report.title;
-    const firstReport = universe.mode === 'ai' && place
-      ? `${place.blurb} Жители открыли общий журнал и попросили записывать в нём случаи, которые ещё предстоит проверить.`
-      : `Первый случай в журнале записали так: ${scenario.failure}.`;
+    const firstReport = place?.detail || place?.blurb || universe.premise;
     const text = loss
       ? `${actor} сообщает, что в районе «${placeName}» бригада прервала работы после жалобы жителей. Новое время начала работ обещали объявить после проверки.`
       : protectedPlace && incident
@@ -124,11 +132,10 @@ export function findArtifact(universe: Universe, location: Location): Artifact |
   const id = `artifact-${location.id}`;
   const life = lifeOf(universe);
   if (index < 0 || !location.unlocked || life.artifacts.some((item) => item.id === id)) return null;
-  const scenario = scenarioFor(universe.question);
   const variants = [
     universe.signature
       ? { title: universe.signature.title, description: universe.signature.text }
-      : { title: scenario.artifact, description: scenario.artifactUse },
+      : { title: 'Записная книжка', description: `Заметки из места «${location.name}». ${location.blurb}` },
     { title: 'Карта со старыми отметками', description: `Показывает, как менялось место «${location.name}» после появления нового правила. На обороте сохранился маршрут для тех, кто впервые приехал сюда.` },
     { title: 'Протокол первого спора', description: `Запись из места «${location.name}». В ней отмечено, какие меры жители предложили, когда стало ясно, что прежний порядок изменился.` },
     { title: 'Рабочий образец', description: `Опытный предмет из места «${location.name}». По следам переделок можно восстановить, как его приспосабливали к правилу «${universe.rule}».` },

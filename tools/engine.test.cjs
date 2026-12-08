@@ -29,6 +29,7 @@ require.extensions['.ts'] = (module, filename) => {
 };
 
 const { createUniverse } = require('../src/engine/generate');
+const { chronicleGroups } = require('../src/engine/chronology');
 const { applyOption, computeEnding, forkUniverse, TOTAL_DECISIONS } = require('../src/engine/events');
 const { isPlayableHypothesis } = require('../src/engine/hypothesis');
 const { advanceLife, WORLD_DAY_MS, MAX_MISSED_DAYS } = require('../src/engine/life');
@@ -98,6 +99,15 @@ test('a date and a time jump in the hypothesis determine the local timeline', ()
   assert.equal(world.era, 2024);
 });
 
+test('the chronicle keeps distant backstory and shows recent play first', () => {
+  const world = createUniverse('Что, если бы ИИ появился двести лет назад?');
+  const continued = applyOption(world, world.state.pending.options[0].id).universe;
+  const { recent, backstory } = chronicleGroups(continued);
+  assert.ok(recent.some((entry) => entry.kind === 'decision'));
+  assert.ok(backstory.some((entry) => entry.kind === 'origin'));
+  assert.equal(recent.length + backstory.length, continued.state.chronicle.length);
+});
+
 test('the turning point uses the given date without confusing it with a title', () => {
   const question = 'Что если бы наш мир в 2026 году столкнулся с миром из игры Cyberpunk 2077?';
   const local = createUniverse(question);
@@ -161,10 +171,24 @@ test('diary catches up in bounded steps and artifacts are recovered once per lin
   const place = later.state.locations[0];
   const visit = exploreLocation(later, place.id);
   assert.equal(visit.scene.artifact.title, later.signature.title);
+  assert.equal(visit.scene.text, place.detail);
   assert.equal(exploreLocation(visit.universe, place.id), null);
   const next = applyOption(visit.universe, visit.universe.state.pending.options[0].id).universe;
   assert.equal(next.state.life.artifacts.length, 1);
   assert.equal(exploreLocation(next, place.id).scene.artifact, undefined);
+});
+
+test('the next automatic diary entry includes an intervention once', () => {
+  const start = 1000;
+  const world = advanceLife(createUniverse(rain), start);
+  const intervention = bless(world);
+  const event = intervention.state.divine.at(-1);
+  assert.equal(event.trustChange, intervention.state.metrics.trust - world.state.metrics.trust);
+  assert.equal(advanceLife(intervention, start + WORLD_DAY_MS - 1), intervention);
+  const next = advanceLife(intervention, start + WORLD_DAY_MS);
+  assert.equal(next.state.life.journal.at(-1).text, event.result);
+  const later = advanceLife(next, start + 2 * WORLD_DAY_MS);
+  assert.equal(later.state.life.journal.filter((entry) => entry.text === event.result).length, 1);
 });
 
 test('old saves without a diary catch up from their last saved time on return', () => {
